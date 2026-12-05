@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
  * Species 1: Rounded oval Blue Tang reef fish (+X forward).
  */
 function createTangGeometry() {
-  const body = new THREE.SphereGeometry(0.11, 14, 10);
+  const body = new THREE.SphereGeometry(0.11, 18, 12);
   body.scale(1.42, 0.92, 0.36);
   const pos = body.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -17,18 +17,19 @@ function createTangGeometry() {
   body.computeVertexNormals();
 
   const tail = new THREE.Shape();
-  tail.moveTo(-0.12, 0);
+  tail.moveTo(-0.11, 0.01);
   tail.lineTo(-0.26, 0.105);
-  tail.lineTo(-0.22, 0);
+  tail.lineTo(-0.21, 0);
   tail.lineTo(-0.26, -0.105);
+  tail.lineTo(-0.11, -0.01);
   tail.closePath();
   const tailGeo = new THREE.ExtrudeGeometry(tail, { depth: 0.012, bevelEnabled: false });
   tailGeo.translate(0, 0, -0.006);
 
   const dorsal = new THREE.Shape();
-  dorsal.moveTo(0.05, 0.075);
+  dorsal.moveTo(0.055, 0.068);
   dorsal.lineTo(-0.08, 0.135);
-  dorsal.lineTo(-0.11, 0.055);
+  dorsal.lineTo(-0.11, 0.048);
   dorsal.closePath();
   const dorsalGeo = new THREE.ExtrudeGeometry(dorsal, { depth: 0.01, bevelEnabled: false });
   dorsalGeo.translate(0, 0, -0.005);
@@ -40,54 +41,27 @@ function createTangGeometry() {
   tailGeo.dispose();
   dorsalGeo.dispose();
 
-  const mPos = merged.attributes.position;
-  const colors = new Float32Array(mPos.count * 3);
-  const cRoyal = new THREE.Color('#2563eb');
-  const cDark = new THREE.Color('#0f172a');
-  const cSky = new THREE.Color('#38bdf8');
-  const cYellow = new THREE.Color('#facc15');
-  const tmp = new THREE.Color();
-
-  for (let i = 0; i < mPos.count; i++) {
-    const x = mPos.getX(i);
-    const y = mPos.getY(i);
-    if (x < -0.15) {
-      tmp.copy(cYellow); // classic blue-tang yellow tail accent
-    } else if (y > 0.06) {
-      tmp.copy(cDark).lerp(cRoyal, 0.45);
-    } else {
-      tmp.copy(cRoyal).lerp(cSky, THREE.MathUtils.clamp((0.06 - y) * 3.0, 0, 0.45));
-    }
-    if (x > 0.07 && x < 0.12 && y > 0.0 && y < 0.045) {
-      tmp.set('#05080f');
-    }
-    colors[i * 3] = tmp.r;
-    colors[i * 3 + 1] = tmp.g;
-    colors[i * 3 + 2] = tmp.b;
-  }
-  merged.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   merged.computeVertexNormals();
   return merged;
 }
 
 /**
- * Species 2: Striped Angelfish with tall diamond disc & sweeping vertical fins.
+ * Species 2: Striped Angelfish with smooth diamond disc & crisp vertical fins.
  */
 function createAngelfishGeometry() {
-  const disc = new THREE.SphereGeometry(0.14, 14, 10);
+  const disc = new THREE.SphereGeometry(0.14, 18, 12);
   disc.scale(1.05, 1.25, 0.26);
 
   const fins = new THREE.Shape();
-  // Tall sweeping dorsal + ventral trailing fins + forked tail
-  fins.moveTo(0.06, 0.13);
+  fins.moveTo(0.06, 0.12);
   fins.lineTo(-0.14, 0.31);
-  fins.lineTo(-0.12, 0.09);
-  fins.lineTo(-0.27, 0.09);
-  fins.lineTo(-0.21, 0.0);
-  fins.lineTo(-0.27, -0.09);
-  fins.lineTo(-0.12, -0.09);
+  fins.lineTo(-0.11, 0.08);
+  fins.lineTo(-0.26, 0.09);
+  fins.lineTo(-0.20, 0.0);
+  fins.lineTo(-0.26, -0.09);
+  fins.lineTo(-0.11, -0.08);
   fins.lineTo(-0.15, -0.30);
-  fins.lineTo(0.05, -0.13);
+  fins.lineTo(0.05, -0.12);
   fins.closePath();
 
   const finsGeo = new THREE.ExtrudeGeometry(fins, { depth: 0.012, bevelEnabled: false });
@@ -99,26 +73,6 @@ function createAngelfishGeometry() {
   disc.dispose();
   finsGeo.dispose();
 
-  const pos = merged.attributes.position;
-  const colors = new Float32Array(pos.count * 3);
-  const cSilver = new THREE.Color('#dce6ee');
-  const cStripe = new THREE.Color('#131b24');
-  const tmp = new THREE.Color();
-
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    // Bold vertical black-and-silver angelfish stripes
-    const stripeWave = Math.sin(x * 36.0 + 0.7);
-    tmp.copy(stripeWave > 0.15 ? cStripe : cSilver);
-    if (x > 0.06 && x < 0.12 && y > 0.0 && y < 0.055) {
-      tmp.set('#05080d');
-    }
-    colors[i * 3] = tmp.r;
-    colors[i * 3 + 1] = tmp.g;
-    colors[i * 3 + 2] = tmp.b;
-  }
-  merged.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   merged.computeVertexNormals();
   return merged;
 }
@@ -127,14 +81,15 @@ function createAngelfishGeometry() {
  * Species 3: Tiny sleek silver minnow (+X forward).
  */
 function createSilverGeometry() {
-  const body = new THREE.SphereGeometry(0.08, 12, 8);
+  const body = new THREE.SphereGeometry(0.08, 16, 10);
   body.scale(1.8, 0.58, 0.34);
 
   const tail = new THREE.Shape();
-  tail.moveTo(-0.11, 0);
+  tail.moveTo(-0.10, 0.01);
   tail.lineTo(-0.21, 0.065);
-  tail.lineTo(-0.17, 0);
+  tail.lineTo(-0.16, 0);
   tail.lineTo(-0.21, -0.065);
+  tail.lineTo(-0.10, -0.01);
   tail.closePath();
   const tailGeo = new THREE.ExtrudeGeometry(tail, { depth: 0.008, bevelEnabled: false });
   tailGeo.translate(0, 0, -0.004);
@@ -145,39 +100,26 @@ function createSilverGeometry() {
   body.dispose();
   tailGeo.dispose();
 
-  const pos = merged.attributes.position;
-  const colors = new Float32Array(pos.count * 3);
-  const cBack = new THREE.Color('#94a3b8');
-  const cBelly = new THREE.Color('#f1f5f9');
-  const tmp = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    tmp.copy(cBelly).lerp(cBack, THREE.MathUtils.clamp((y + 0.03) * 14.0, 0, 1));
-    if (x > 0.085 && y > -0.01 && y < 0.03) tmp.set('#0f172a');
-    colors[i * 3] = tmp.r;
-    colors[i * 3 + 1] = tmp.g;
-    colors[i * 3 + 2] = tmp.b;
-  }
-  merged.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   merged.computeVertexNormals();
   return merged;
 }
 
 /**
- * Attaches spine S-curve undulation, fin flutter, surface caustic flicker,
- * and depth water tinting to a species InstancedMesh material.
+ * Attaches spine S-curve undulation, fin flutter, razor-sharp fragment markings & eyes,
+ * surface caustic flicker, and light crisp depth tinting to each species InstancedMesh.
  */
 function buildSpeciesMaterial(waveSim, speciesKey) {
+  const speciesId = speciesKey === 'tang' ? 0 : speciesKey === 'angel' ? 1 : 2;
   const mat = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: speciesKey === 'silver' ? 0.24 : 0.38,
-    metalness: speciesKey === 'silver' ? 0.42 : 0.08,
+    color: new THREE.Color('#ffffff'),
+    roughness: speciesKey === 'silver' ? 0.22 : 0.32,
+    metalness: speciesKey === 'silver' ? 0.46 : 0.08,
   });
 
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = waveSim.uniforms.uTime;
     shader.uniforms.uBaseWaterY = waveSim.uniforms.uBaseWaterY;
+    shader.uniforms.uSpeciesId = { value: speciesId };
 
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -188,11 +130,13 @@ function buildSpeciesMaterial(waveSim, speciesKey) {
          attribute float aSwimAmp;
          uniform float uTime;
          varying float vFishDepth;
-         varying vec3 vFishWorldPos;`
+         varying vec3 vFishWorldPos;
+         varying vec3 vFishLocalPos;`
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
+         vFishLocalPos = position;
          // Spine S-curve undulation increasing smoothly from snout (+X) toward tail (-X)
          float bodyWeight = clamp((0.10 - transformed.x) / 0.36, 0.0, 1.0);
          float finFlutter = abs(transformed.y) > 0.09 ? 1.35 : 1.0;
@@ -213,15 +157,67 @@ function buildSpeciesMaterial(waveSim, speciesKey) {
         `#include <common>
          uniform float uTime;
          uniform float uBaseWaterY;
+         uniform float uSpeciesId;
          varying float vFishDepth;
-         varying vec3 vFishWorldPos;`
+         varying vec3 vFishWorldPos;
+         varying vec3 vFishLocalPos;`
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+         vec3 spCol = vec3(1.0);
+         if (uSpeciesId < 0.5) {
+           // Blue Tang (linear RGB values): vibrant cobalt/sky body, navy dorsal palette patch, golden tail
+           float fwX = max(fwidth(vFishLocalPos.x), 0.002);
+           float fwY = max(fwidth(vFishLocalPos.y), 0.002);
+           float tailMask = 1.0 - smoothstep(-0.155 - fwX, -0.135 + fwX, vFishLocalPos.x);
+           float dorsalMask = smoothstep(0.052 - fwY, 0.068 + fwY, vFishLocalPos.y) * smoothstep(-0.08, 0.06, vFishLocalPos.x);
+           float bellyGrad = smoothstep(0.06, -0.08, vFishLocalPos.y);
+           vec3 royal = mix(vec3(0.020, 0.125, 0.84), vec3(0.045, 0.44, 0.94), bellyGrad * 0.55);
+           spCol = mix(royal, vec3(0.006, 0.012, 0.042), dorsalMask * 0.88);
+           spCol = mix(spCol, vec3(0.95, 0.58, 0.008), tailMask);
+
+           float eyeD = length((vFishLocalPos.xy - vec2(0.094, 0.022)) * vec2(1.0, 1.05));
+           float fwE = max(fwidth(eyeD), 0.0015);
+           float eyeRing = 1.0 - smoothstep(0.017 - fwE, 0.017 + fwE, eyeD);
+           float glintD = length(vFishLocalPos.xy - vec2(0.099, 0.027));
+           float eyeGlint = 1.0 - smoothstep(0.0055, 0.0085, glintD);
+           spCol = mix(spCol, vec3(0.003, 0.005, 0.012), eyeRing * step(0.01, abs(vFishLocalPos.z)));
+           spCol = mix(spCol, vec3(0.96, 0.99, 1.0), eyeGlint * eyeRing * step(0.01, abs(vFishLocalPos.z)));
+         } else if (uSpeciesId < 1.5) {
+           // Angelfish (linear RGB): anti-aliased dark charcoal vertical stripes & bright silver-pearl sheen
+           float stripePhase = sin(vFishLocalPos.x * 38.0 + 0.6);
+           float fwS = max(fwidth(stripePhase), 0.04);
+           float stripeMask = smoothstep(0.08 - fwS, 0.08 + fwS, stripePhase);
+           spCol = mix(vec3(0.72, 0.78, 0.86), vec3(0.010, 0.015, 0.025), stripeMask);
+
+           float eyeD = length(vFishLocalPos.xy - vec2(0.088, 0.026));
+           float fwE = max(fwidth(eyeD), 0.0015);
+           float eyeRing = 1.0 - smoothstep(0.018 - fwE, 0.018 + fwE, eyeD);
+           float glintD = length(vFishLocalPos.xy - vec2(0.093, 0.031));
+           float eyeGlint = 1.0 - smoothstep(0.0055, 0.0085, glintD);
+           spCol = mix(spCol, vec3(0.003, 0.005, 0.010), eyeRing * step(0.008, abs(vFishLocalPos.z)));
+           spCol = mix(spCol, vec3(1.0), eyeGlint * eyeRing * step(0.008, abs(vFishLocalPos.z)));
+         } else {
+           // Silver minnow (linear RGB): crisp pearl belly, steel-slate back, sharp eye
+           float fwY = max(fwidth(vFishLocalPos.y), 0.002);
+           float backMask = smoothstep(-0.015 - fwY, 0.028 + fwY, vFishLocalPos.y);
+           spCol = mix(vec3(0.86, 0.91, 0.96), vec3(0.24, 0.34, 0.46), backMask);
+
+           float eyeD = length(vFishLocalPos.xy - vec2(0.102, 0.010));
+           float fwE = max(fwidth(eyeD), 0.0015);
+           float eyeRing = 1.0 - smoothstep(0.012 - fwE, 0.012 + fwE, eyeD);
+           spCol = mix(spCol, vec3(0.006, 0.010, 0.020), eyeRing * step(0.006, abs(vFishLocalPos.z)));
+         }
+         diffuseColor.rgb *= spCol;
+        `
       )
       .replace(
         '#include <tonemapping_fragment>',
         `
-         // Shared depth blue-teal tint for distant fish + subtle caustic shimmer near surface
+         // Light crisp depth blue-teal tint (preserves clean outlines without blur)
          vec3 deepBlue = vec3(0.04, 0.24, 0.34);
-         gl_FragColor.rgb = mix(gl_FragColor.rgb, deepBlue, vFishDepth * 0.48);
+         gl_FragColor.rgb = mix(gl_FragColor.rgb, deepBlue, vFishDepth * 0.34);
 
          float nearSurf = smoothstep(uBaseWaterY - 1.5, uBaseWaterY - 0.1, vFishWorldPos.y);
          float shimmer = pow(0.5 + 0.5 * sin(vFishWorldPos.x * 4.5 + uTime * 2.4 + vFishWorldPos.z * 3.1), 3.0);
@@ -230,7 +226,7 @@ function buildSpeciesMaterial(waveSim, speciesKey) {
         `
       );
   };
-  mat.customProgramCacheKey = () => `fish-steer-v2-${speciesKey}`;
+  mat.customProgramCacheKey = () => `fish-steer-crisp-v3-${speciesKey}`;
   return mat;
 }
 
@@ -263,7 +259,7 @@ export function createFishSchool(scene, waveSim, floorDecor, floatingObjects, in
 
     const inst = new THREE.InstancedMesh(sp.geo, sp.mat, sp.maxCount);
     inst.frustumCulled = false;
-    inst.renderOrder = 8;
+    inst.renderOrder = -8;
     scene.add(inst);
 
     meshes[sp.key] = inst;
@@ -681,6 +677,15 @@ export function createFishSchool(scene, waveSim, floorDecor, floatingObjects, in
     return total;
   }
 
+  function getDebugSample() {
+    return agents
+      .filter((a) => a.localIndex < swimAttrs[a.species].activeCount)
+      .filter((a) => a.species === 'tang' || a.species === 'angel')
+      .sort((a, b) => b.pos.z - a.pos.z)
+      .slice(0, 4)
+      .map((a) => ({ species: a.species, x: a.pos.x, y: a.pos.y, z: a.pos.z }));
+  }
+
   return {
     meshes,
     agents,
@@ -689,6 +694,7 @@ export function createFishSchool(scene, waveSim, floorDecor, floatingObjects, in
     setQualityRatio,
     setCount,
     getTotalCount,
+    getDebugSample,
     step,
     interpolateRender,
   };

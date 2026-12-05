@@ -8,7 +8,7 @@ import { createWaterNormalTexture } from '../utils/textures.js';
  * glass line to the back wall, with layered waves, scrolling dual-octave normal maps,
  * bright Fresnel rim lighting, and a soft foam edge.
  */
-export function createWaterSurface(scene, waveSim) {
+export function createWaterSurface(scene, waveSim, maxAnisotropy = 16) {
   const width = 34;
   const depth = TANK_FRONT_Z - TANK_BACK_Z;
   const centerZ = (TANK_FRONT_Z + TANK_BACK_Z) * 0.5;
@@ -16,7 +16,7 @@ export function createWaterSurface(scene, waveSim) {
   const geo = new THREE.PlaneGeometry(width, depth, 144, 42);
   geo.rotateX(-Math.PI * 0.5);
 
-  const normalMap = createWaterNormalTexture(256);
+  const normalMap = createWaterNormalTexture(512, maxAnisotropy);
 
   const mat = new THREE.ShaderMaterial({
     transparent: true,

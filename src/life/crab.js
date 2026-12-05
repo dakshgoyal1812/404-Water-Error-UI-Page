@@ -5,31 +5,35 @@ import * as THREE from 'three';
  * scuttles sideways in short bursts, pauses, waves claws, avoids rocks,
  * and reacts to falling digits or pointer proximity while staying on the sand.
  */
-export function createCrab(scene, floorDecor, initialFraming) {
+export function createCrab(scene, floorDecor, initialFraming, maxAnisotropy = 16) {
   const root = new THREE.Group();
   root.name = 'orange-crab';
   root.scale.setScalar(1.38);
 
-  const shellMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#d94e14'),
-    roughness: 0.42,
-    metalness: 0.08,
+  const shellMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#dc4e12'),
+    roughness: 0.34,
+    metalness: 0.06,
+    clearcoat: 0.45,
+    clearcoatRoughness: 0.16,
   });
 
-  const clawMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#f97316'),
-    roughness: 0.36,
-    metalness: 0.06,
+  const clawMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#fa7618'),
+    roughness: 0.30,
+    metalness: 0.05,
+    clearcoat: 0.4,
+    clearcoatRoughness: 0.18,
   });
 
   const eyeMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#090d12'),
-    roughness: 0.14,
-    metalness: 0.2,
+    color: new THREE.Color('#070b10'),
+    roughness: 0.08,
+    metalness: 0.25,
   });
 
   // Sculpted carapace body
-  const shellGeo = new THREE.SphereGeometry(0.24, 18, 12);
+  const shellGeo = new THREE.SphereGeometry(0.24, 32, 22);
   shellGeo.scale(1.36, 0.56, 1.02);
   const shell = new THREE.Mesh(shellGeo, shellMat);
   shell.position.y = 0.16;
@@ -39,12 +43,12 @@ export function createCrab(scene, floorDecor, initialFraming) {
 
   // Two eyestalks + glossy eyes
   [-0.1, 0.1].forEach((ex) => {
-    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.095, 6), clawMat);
+    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.095, 12), clawMat);
     stalk.position.set(ex, 0.27, 0.15);
     stalk.rotation.x = 0.22;
     root.add(stalk);
 
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), eyeMat);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 14, 12), eyeMat);
     eye.position.set(ex, 0.32, 0.17);
     root.add(eye);
   });
@@ -55,17 +59,17 @@ export function createCrab(scene, floorDecor, initialFraming) {
     const armPivot = new THREE.Group();
     armPivot.position.set(side * 0.25, 0.17, 0.14);
 
-    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.14, 4, 8), clawMat);
+    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.14, 8, 14), clawMat);
     fore.rotation.z = -side * 0.35;
     fore.position.set(side * 0.07, 0.08, 0.05);
     armPivot.add(fore);
 
-    const pincerBase = new THREE.Mesh(new THREE.SphereGeometry(0.074, 10, 8), clawMat);
+    const pincerBase = new THREE.Mesh(new THREE.SphereGeometry(0.074, 18, 14), clawMat);
     pincerBase.scale.set(0.95, 1.32, 0.85);
     pincerBase.position.set(side * 0.11, 0.19, 0.09);
     armPivot.add(pincerBase);
 
-    const upperJaw = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.12, 8), clawMat);
+    const upperJaw = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.12, 14), clawMat);
     upperJaw.rotation.z = side * 0.55;
     upperJaw.position.set(side * 0.08, 0.27, 0.1);
     armPivot.add(upperJaw);
@@ -82,12 +86,12 @@ export function createCrab(scene, floorDecor, initialFraming) {
       const legPivot = new THREE.Group();
       legPivot.position.set(side * 0.22, 0.14, lz);
 
-      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.016, 0.19, 6), shellMat);
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.016, 0.19, 12), shellMat);
       upper.rotation.z = -side * 0.92;
       upper.position.set(side * 0.095, -0.02, 0);
       legPivot.add(upper);
 
-      const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.007, 0.20, 6), clawMat);
+      const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.007, 0.20, 12), clawMat);
       tip.rotation.z = side * 0.24;
       tip.position.set(side * 0.185, -0.125, 0);
       legPivot.add(tip);
@@ -99,15 +103,20 @@ export function createCrab(scene, floorDecor, initialFraming) {
 
   // Soft contact shadow directly under crab on sand
   const shadowCanvas = document.createElement('canvas');
-  shadowCanvas.width = 64;
-  shadowCanvas.height = 64;
+  shadowCanvas.width = 256;
+  shadowCanvas.height = 256;
   const sCtx = shadowCanvas.getContext('2d');
-  const sGrad = sCtx.createRadialGradient(32, 32, 4, 32, 32, 30);
+  const sGrad = sCtx.createRadialGradient(128, 128, 16, 128, 128, 120);
   sGrad.addColorStop(0, 'rgba(3, 14, 16, 0.65)');
   sGrad.addColorStop(1, 'rgba(3, 14, 16, 0)');
   sCtx.fillStyle = sGrad;
-  sCtx.fillRect(0, 0, 64, 64);
+  sCtx.fillRect(0, 0, 256, 256);
   const shadowTex = new THREE.CanvasTexture(shadowCanvas);
+  shadowTex.colorSpace = THREE.SRGBColorSpace;
+  shadowTex.anisotropy = maxAnisotropy;
+  shadowTex.generateMipmaps = true;
+  shadowTex.minFilter = THREE.LinearMipmapLinearFilter;
+  shadowTex.magFilter = THREE.LinearFilter;
   const shadowPlane = new THREE.Mesh(
     new THREE.PlaneGeometry(0.84, 0.6),
     new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })

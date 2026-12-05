@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { computeCrossSectionFraming, getCappedDPR } from '../utils/device.js';
+import { computeCrossSectionFraming, getCappedDPR, getDprFloor } from '../utils/device.js';
 
 /**
  * Creates the core Three.js renderer, scene, cross-section camera,
@@ -18,7 +18,7 @@ export function createSceneContext(canvas, initialWaterLevel = 0.45) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   // Full-resolution transmission on desktop keeps 4-0-4 and glass slabs crystal sharp
   if ('transmissionResolutionScale' in renderer) {
     renderer.transmissionResolutionScale = window.innerWidth <= 768 ? 0.75 : 1.0;
@@ -46,7 +46,7 @@ export function createSceneContext(canvas, initialWaterLevel = 0.45) {
   const backdropGeo = new THREE.PlaneGeometry(2, 2);
   const backdropMat = new THREE.ShaderMaterial({
     depthWrite: false,
-    depthTest: false,
+    depthTest: true,
     uniforms: {
       uTopColor: { value: new THREE.Color('#0b0c0e') },
       uMidColor: { value: new THREE.Color('#0d1015') },
@@ -88,7 +88,8 @@ export function createSceneContext(canvas, initialWaterLevel = 0.45) {
   });
   const backdropMesh = new THREE.Mesh(backdropGeo, backdropMat);
   backdropMesh.frustumCulled = false;
-  backdropMesh.renderOrder = -100;
+  // Render after opaque sand/water-back/fish/seaweed so early-Z skips hidden lower-half pixels
+  backdropMesh.renderOrder = -2;
   scene.add(backdropMesh);
 
   // Studio + underwater overhead lighting rig
@@ -123,12 +124,17 @@ export function createSceneContext(canvas, initialWaterLevel = 0.45) {
   };
 
   function setAdaptiveDprScale(scale) {
-    // Keep DPR high enough (>= 1.25 on HiDPI, >= 1.0 on 1x) so 3D text & glass never blur
-    const clamped = THREE.MathUtils.clamp(scale, 0.85, 1.0);
-    if (Math.abs(clamped - state.dprScale) < 0.02) return false;
-    state.dprScale = clamped;
-    state.dpr = Math.max(1.0, Number((state.baseDpr * state.dprScale).toFixed(2)));
+    // Resolution is last-resort only; hard floor of 1.5 desktop / 1.25 mobile never violated
+    const floor = getDprFloor(state.width);
+    const clampedScale = THREE.MathUtils.clamp(scale, 0.85, 1.0);
+    const nextDpr = Number(Math.max(floor, state.baseDpr * clampedScale).toFixed(2));
+    if (Math.abs(nextDpr - state.dpr) < 0.01 && Math.abs(clampedScale - state.dprScale) < 0.01) {
+      return false;
+    }
+    state.dprScale = clampedScale;
+    state.dpr = nextDpr;
     renderer.setPixelRatio(state.dpr);
+    renderer.setSize(state.width, state.height, false);
     return true;
   }
 
@@ -142,7 +148,8 @@ export function createSceneContext(canvas, initialWaterLevel = 0.45) {
     state.height = newH;
     state.waterLevel = waterLevel;
     state.baseDpr = getCappedDPR(state.width);
-    state.dpr = Math.max(1.0, Number((state.baseDpr * state.dprScale).toFixed(2)));
+    const floor = getDprFloor(state.width);
+    state.dpr = Number(Math.max(floor, state.baseDpr * state.dprScale).toFixed(2));
 
     if ('transmissionResolutionScale' in renderer) {
       renderer.transmissionResolutionScale = state.width <= 768 ? 0.75 : 1.0;

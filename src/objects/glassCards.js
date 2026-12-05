@@ -34,44 +34,55 @@ function drawRoundedRectPath(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+function applyCrispMipBias(mat, bias = -0.75) {
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      'vec4 sampledDiffuseColor = texture2D( map, vMapUv );',
+      `vec4 sampledDiffuseColor = texture2D( map, vMapUv, ${bias.toFixed(2)} );`
+    );
+  };
+  mat.customProgramCacheKey = () => `crisp-label-${bias}`;
+}
+
 /**
- * High-DPI 1280x384 texture for the "Take me home (→)" pill so text & icon stay razor-sharp.
+ * High-DPI 960x288 (~3x-4x on-screen density) texture for the "Take me home (→)" pill.
  */
 function createPillLabelTexture(maxAnisotropy = 16) {
-  const w = 1280;
-  const h = 384;
+  const vw = 1280;
+  const vh = 384;
   const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = 960;
+  canvas.height = 288;
   const ctx = canvas.getContext('2d');
+  ctx.scale(canvas.width / vw, canvas.height / vh);
 
-  ctx.clearRect(0, 0, w, h);
+  ctx.clearRect(0, 0, vw, vh);
 
-  drawRoundedRectPath(ctx, 20, 20, w - 40, h - 40, 172);
-  const bg = ctx.createLinearGradient(0, 0, 0, h);
-  bg.addColorStop(0, 'rgba(244, 253, 255, 0.78)');
-  bg.addColorStop(1, 'rgba(195, 238, 242, 0.64)');
+  drawRoundedRectPath(ctx, 20, 20, vw - 40, vh - 40, 172);
+  const bg = ctx.createLinearGradient(0, 0, 0, vh);
+  bg.addColorStop(0, 'rgba(244, 253, 255, 0.84)');
+  bg.addColorStop(1, 'rgba(195, 238, 242, 0.72)');
   ctx.fillStyle = bg;
   ctx.fill();
   ctx.lineWidth = 7;
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)';
   ctx.stroke();
 
   ctx.fillStyle = '#09111d';
-  ctx.font = '700 88px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  ctx.font = '700 92px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
-  ctx.fillText('Take me home', 142, h * 0.5 + 4);
+  ctx.fillText('Take me home', 138, vh * 0.5 + 4);
 
-  const cx = w - 172;
-  const cy = h * 0.5;
+  const cx = vw - 172;
+  const cy = vh * 0.5;
   ctx.beginPath();
   ctx.arc(cx, cy, 82, 0, Math.PI * 2);
   ctx.fillStyle = '#0f172a';
   ctx.fill();
 
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 10;
+  ctx.lineWidth = 11;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.beginPath();
@@ -85,6 +96,7 @@ function createPillLabelTexture(maxAnisotropy = 16) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = maxAnisotropy;
+  tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
@@ -92,32 +104,32 @@ function createPillLabelTexture(maxAnisotropy = 16) {
 }
 
 /**
- * High-DPI 1440x900 texture for the "Liquid Glass Kit" card so text, thumbnail,
- * and badges stay ultra-crisp at any zoom or tilt angle.
+ * High-DPI 1024x640 (~3x-4x on-screen density) texture for the "Liquid Glass Kit" card.
  */
 function createKitCardTexture(maxAnisotropy = 16) {
-  const w = 1440;
-  const h = 900;
+  const vw = 1440;
+  const vh = 900;
   const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = 1024;
+  canvas.height = 640;
   const ctx = canvas.getContext('2d');
+  ctx.scale(canvas.width / vw, canvas.height / vh);
 
-  ctx.clearRect(0, 0, w, h);
+  ctx.clearRect(0, 0, vw, vh);
 
-  drawRoundedRectPath(ctx, 20, 20, w - 40, h - 40, 80);
-  const slabGrad = ctx.createLinearGradient(0, 0, 0, h);
-  slabGrad.addColorStop(0, 'rgba(13, 25, 34, 0.80)');
-  slabGrad.addColorStop(1, 'rgba(6, 19, 25, 0.90)');
+  drawRoundedRectPath(ctx, 20, 20, vw - 40, vh - 40, 80);
+  const slabGrad = ctx.createLinearGradient(0, 0, 0, vh);
+  slabGrad.addColorStop(0, 'rgba(13, 25, 34, 0.84)');
+  slabGrad.addColorStop(1, 'rgba(6, 19, 25, 0.92)');
   ctx.fillStyle = slabGrad;
   ctx.fill();
   ctx.lineWidth = 6;
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
   ctx.stroke();
 
   // Scenic twilight mountain-lake thumbnail
   ctx.save();
-  drawRoundedRectPath(ctx, 56, 56, w - 112, 456, 48);
+  drawRoundedRectPath(ctx, 56, 56, vw - 112, 456, 48);
   ctx.clip();
 
   const skyGrad = ctx.createLinearGradient(0, 56, 0, 390);
@@ -126,7 +138,7 @@ function createKitCardTexture(maxAnisotropy = 16) {
   skyGrad.addColorStop(0.82, '#fb923c');
   skyGrad.addColorStop(1, '#fdba74');
   ctx.fillStyle = skyGrad;
-  ctx.fillRect(56, 56, w - 112, 350);
+  ctx.fillRect(56, 56, vw - 112, 350);
 
   ctx.fillStyle = '#1e293b';
   ctx.beginPath();
@@ -135,8 +147,8 @@ function createKitCardTexture(maxAnisotropy = 16) {
   ctx.lineTo(550, 296);
   ctx.lineTo(840, 148);
   ctx.lineTo(1130, 268);
-  ctx.lineTo(w - 56, 192);
-  ctx.lineTo(w - 56, 370);
+  ctx.lineTo(vw - 56, 192);
+  ctx.lineTo(vw - 56, 370);
   ctx.lineTo(56, 370);
   ctx.closePath();
   ctx.fill();
@@ -146,37 +158,38 @@ function createKitCardTexture(maxAnisotropy = 16) {
   lakeGrad.addColorStop(0.5, '#1e3a4c');
   lakeGrad.addColorStop(1, '#0f2732');
   ctx.fillStyle = lakeGrad;
-  ctx.fillRect(56, 350, w - 112, 168);
+  ctx.fillRect(56, 350, vw - 112, 168);
   ctx.restore();
 
-  // "NEW" pill badge
-  drawRoundedRectPath(ctx, 96, 96, 184, 76, 38);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+  // "NEW" pill badge (crisp high-contrast label)
+  drawRoundedRectPath(ctx, 96, 94, 192, 80, 40);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
   ctx.fill();
-  ctx.fillStyle = '#0f172a';
-  ctx.font = '700 40px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.fillStyle = '#09111d';
+  ctx.font = '800 44px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('NEW', 188, 136);
+  ctx.fillText('NEW', 192, 136);
 
   // Title & Metadata
   ctx.textAlign = 'left';
   ctx.fillStyle = '#ffffff';
-  ctx.font = '700 88px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
-  ctx.fillText('Liquid Glass Kit', 72, 632);
+  ctx.font = '700 92px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.fillText('Liquid Glass Kit', 72, 628);
 
-  ctx.fillStyle = '#e2e8f0';
-  ctx.font = '500 54px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.fillStyle = '#eef4fa';
+  ctx.font = '600 58px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
   ctx.fillText('24 components · Living UI', 72, 744);
 
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#f8fafc';
-  ctx.font = '600 54px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
-  ctx.fillText('View →', w - 76, 744);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 58px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.fillText('View →', vw - 74, 744);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = maxAnisotropy;
+  tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
@@ -200,21 +213,23 @@ export function createGlassCards(scene, waveSim, maxAnisotropy = 16) {
       bevelEnabled: true,
       bevelThickness: pillBevel,
       bevelSize: 0.036,
-      bevelSegments: 6,
-      curveSegments: 22,
+      bevelSegments: 10,
+      curveSegments: 32,
     }
   );
   pillGeo.center();
+  pillGeo.computeVertexNormals();
 
   const pillMat = createFrostedGlassMaterial({
-    color: '#effdfd',
-    emissive: '#9be7ec',
-    emissiveIntensity: 0.18,
-    transmission: 0.42,
-    thickness: 0.55,
-    roughness: 0.08,
+    color: '#e8fcfd',
+    emissive: '#6ad8e2',
+    emissiveIntensity: 0.08,
+    roughness: 0.065,
+    opacity: 0.84,
     clearcoat: 1.0,
     disableFrostNormal: true,
+    digitEdgeStyle: true,
+    maxAnisotropy,
   });
 
   const pillGroup = new THREE.Group();
@@ -222,6 +237,7 @@ export function createGlassCards(scene, waveSim, maxAnisotropy = 16) {
   const pillSlab = new THREE.Mesh(pillGeo, pillMat);
   pillSlab.castShadow = true;
   pillSlab.receiveShadow = true;
+  pillSlab.renderOrder = 16;
   pillSlab.userData.floatingId = 'pill-home';
   pillGroup.add(pillSlab);
 
@@ -233,13 +249,14 @@ export function createGlassCards(scene, waveSim, maxAnisotropy = 16) {
     polygonOffset: true,
     polygonOffsetFactor: -1,
   });
+  applyCrispMipBias(pillLabelMat, -0.75);
   const pillFrontZ = pillDepth * 0.5 + pillBevel + 0.01;
   const pillLabelMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(pillW + 0.02, pillH + 0.02),
     pillLabelMat
   );
   pillLabelMesh.position.z = pillFrontZ;
-  pillLabelMesh.renderOrder = 2;
+  pillLabelMesh.renderOrder = 18;
   pillLabelMesh.userData.floatingId = 'pill-home';
   pillGroup.add(pillLabelMesh);
 
@@ -255,21 +272,23 @@ export function createGlassCards(scene, waveSim, maxAnisotropy = 16) {
       bevelEnabled: true,
       bevelThickness: cardBevel,
       bevelSize: 0.036,
-      bevelSegments: 6,
-      curveSegments: 18,
+      bevelSegments: 10,
+      curveSegments: 28,
     }
   );
   cardGeo.center();
+  cardGeo.computeVertexNormals();
 
   const cardMat = createFrostedGlassMaterial({
-    color: '#d8f4f7',
-    emissive: '#428e96',
-    emissiveIntensity: 0.12,
-    transmission: 0.48,
-    thickness: 0.65,
-    roughness: 0.08,
+    color: '#d4f2f6',
+    emissive: '#38848c',
+    emissiveIntensity: 0.06,
+    roughness: 0.065,
+    opacity: 0.82,
     clearcoat: 1.0,
     disableFrostNormal: true,
+    digitEdgeStyle: true,
+    maxAnisotropy,
     waveSim,
   });
 
@@ -278,6 +297,7 @@ export function createGlassCards(scene, waveSim, maxAnisotropy = 16) {
   const cardSlab = new THREE.Mesh(cardGeo, cardMat);
   cardSlab.castShadow = true;
   cardSlab.receiveShadow = true;
+  cardSlab.renderOrder = 16;
   cardSlab.userData.floatingId = 'card-kit';
   cardGroup.add(cardSlab);
 
@@ -289,13 +309,14 @@ export function createGlassCards(scene, waveSim, maxAnisotropy = 16) {
     polygonOffset: true,
     polygonOffsetFactor: -1,
   });
+  applyCrispMipBias(cardLabelMat, -0.75);
   const cardFrontZ = cardDepth * 0.5 + cardBevel + 0.01;
   const cardLabelMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(cardW + 0.02, cardH + 0.02),
     cardLabelMat
   );
   cardLabelMesh.position.z = cardFrontZ;
-  cardLabelMesh.renderOrder = 2;
+  cardLabelMesh.renderOrder = 18;
   cardLabelMesh.userData.floatingId = 'card-kit';
   cardGroup.add(cardLabelMesh);
 

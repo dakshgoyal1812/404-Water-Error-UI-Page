@@ -150,28 +150,27 @@ export function createWaterVolume(scene, waveSim, framing) {
         float distBelow = max(vWaveY - vWorldY, 0.0);
         float depthFrac = clamp(distBelow / max(vWaveY - uFloorY, 0.5), 0.0, 1.0);
 
-        // Depth-based teal absorption over submerged scene elements
-        vec3 tint = mix(uTintTop, uTintDeep, smoothstep(0.04, 0.9, depthFrac));
-        float alpha = mix(0.11, 0.36, pow(depthFrac, 0.85));
+        // Light, crystal-clear depth tint over submerged objects (zero milky haze)
+        vec3 tint = mix(uTintTop, uTintDeep, smoothstep(0.05, 0.92, depthFrac));
+        float alpha = mix(0.04, 0.20, pow(depthFrac, 0.92));
 
-        // Delicate, organic meniscus + bright white-cyan rim + thin foam along front waterline
+        // Crisp organic meniscus + bright white-cyan rim + thin foam along front waterline
         float foamNoise = 0.55 + 0.45 * sin(vWorldXZ.x * 4.3 + uTime * 2.2) * cos(vWorldXZ.x * 9.1 - uTime * 1.6);
-        float crispLine = exp(-distBelow * 74.0) * (0.68 + 0.32 * foamNoise);
-        float subRim = exp(-distBelow * 16.5);
-        float underGlow = exp(-distBelow * 4.5);
+        float crispLine = exp(-distBelow * 88.0) * (0.72 + 0.28 * foamNoise);
+        float subRim = exp(-distBelow * 20.0);
+        float underGlow = exp(-distBelow * 5.2);
 
-        // Subtle refracted hero-text shimmer just beneath the surface waves in the center span
+        // Subtle refracted hero-text shimmer tight under the surface edge (no scene blur)
         float centerSpan = exp(-pow(vWorldXZ.x * 0.24, 2.0));
         float heroRefract = pow(0.5 + 0.5 * sin(vWorldXZ.x * 6.8 + uTime * 2.8), 2.5)
-                          * exp(-distBelow * 5.8) * centerSpan * 0.14;
+                          * exp(-distBelow * 7.5) * centerSpan * 0.11;
 
-        // Subtle subsurface vertical scatter streaks near top edge
-        float streak = (0.5 + 0.5 * sin(vWorldXZ.x * 2.6 + uTime * 1.2)) * exp(-distBelow * 2.1);
+        float streak = (0.5 + 0.5 * sin(vWorldXZ.x * 2.6 + uTime * 1.2)) * exp(-distBelow * 2.5);
 
-        vec3 col = tint + vec3(0.025, 0.10, 0.105) * streak + vec3(0.65, 0.96, 0.98) * heroRefract;
-        col = mix(col, uRimColor, clamp(subRim * 0.62 + underGlow * 0.18, 0.0, 1.0));
+        vec3 col = tint + vec3(0.02, 0.08, 0.09) * streak + vec3(0.65, 0.96, 0.98) * heroRefract;
+        col = mix(col, uRimColor, clamp(subRim * 0.62 + underGlow * 0.14, 0.0, 1.0));
         col = mix(col, uFoamColor, clamp(crispLine * 0.92, 0.0, 1.0));
-        alpha = max(alpha, crispLine * 0.92 + subRim * 0.34 + heroRefract * 0.6);
+        alpha = max(alpha, crispLine * 0.90 + subRim * 0.28 + heroRefract * 0.45);
 
         float dither = (hash12(gl_FragCoord.xy) - 0.5) / 255.0;
         col += dither;

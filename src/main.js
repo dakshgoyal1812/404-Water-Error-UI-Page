@@ -45,22 +45,22 @@ waveSim.setFraming(ctx.state.framing, appParams.waterLevel);
 waveSim.setWaveAmplitude(appParams.waveAmplitude);
 waveSim.setReducedMotion(appParams.reducedMotion);
 
+const maxAniso = ctx.renderer.capabilities.getMaxAnisotropy();
+
 const waterVolume = createWaterVolume(ctx.scene, waveSim, ctx.state.framing);
-const waterSurface = createWaterSurface(ctx.scene, waveSim);
+const waterSurface = createWaterSurface(ctx.scene, waveSim, maxAniso);
 
 // Loop 3: Sand floor, rocks, swaying seaweed, caustics & god-rays
-const floorDecor = createFloorDecor(ctx.scene, waveSim, ctx.state.framing);
+const floorDecor = createFloorDecor(ctx.scene, waveSim, ctx.state.framing, maxAniso);
 const godRays = createGodRays(ctx.scene, waveSim, ctx.state.framing);
 const marineSnow = createMarineSnow(ctx.scene, waveSim, floorDecor, ctx.state.framing);
 
 // Loop 11: Subtle vignette & film grain post-overlay
 const postOverlay = createPostOverlay(ctx.scene);
 
-const maxAniso = ctx.renderer.capabilities.getMaxAnisotropy();
-
 // Loop 4: Frosted glass digits ("4", "0", "4") + "Take me home" pill + "Liquid Glass Kit" card
 const floatingObjects = [
-  ...createGlassDigits(ctx.scene, waveSim),
+  ...createGlassDigits(ctx.scene, waveSim, maxAniso),
   ...createGlassCards(ctx.scene, waveSim, maxAniso),
 ];
 
@@ -117,7 +117,7 @@ async function bootstrap() {
 
   // Loop 8: Underwater life (blue fish school, orange crab, rising bubbles)
   fishSchool = createFishSchool(ctx.scene, waveSim, floorDecor, floatingObjects, ctx.state.framing);
-  crab = createCrab(ctx.scene, floorDecor, ctx.state.framing);
+  crab = createCrab(ctx.scene, floorDecor, ctx.state.framing, maxAniso);
   bubbleSystem = createBubbleSystem(ctx.scene, waveSim, floorDecor, floatingObjects);
   bubbleSystem.setDpr(ctx.state.dpr);
   bubbleSystem.spawnBurst(14, ctx.state.framing);
@@ -186,21 +186,39 @@ async function bootstrap() {
   // Loop 11: FPS HUD & mobile performance profile
   const fpsHud = createFpsHud(cornerUi);
 
-  function applyPerformanceProfile(mobile) {
-    godRays.setEnabled(!mobile);
-    setSimpleCaustics(mobile);
-    fishSchool.setQualityRatio(mobile ? 0.42 : 1.0);
-    bubbleSystem.setMaxCount(mobile ? 44 : 96);
-    marineSnow.setCount(mobile ? 40 : 96);
-    splashSystem.setQualityScale(mobile ? 0.55 : 1.0);
+  let qualityTier = 0;
 
-    const targetShadowSize = mobile ? 512 : 1024;
+  function applyPerformanceProfile(mobile) {
+    // Apply base mobile profile or current quality tier while shedding effects before DPR
+    const effTier = mobile ? Math.max(qualityTier, 1) : qualityTier;
+    const hideGodRays = mobile || effTier >= 1;
+    const simpleCaust = mobile || effTier >= 1;
+    const fishRatio = mobile ? (effTier >= 2 ? 0.32 : 0.42) : effTier >= 2 ? 0.52 : effTier >= 1 ? 0.8 : 1.0;
+    const maxBubbles = mobile ? 44 : effTier >= 1 ? 48 : 96;
+    const snowCount = mobile ? 40 : effTier >= 1 ? 40 : 96;
+    const splashScale = mobile ? 0.55 : effTier >= 1 ? 0.65 : 1.0;
+    const targetShadowSize = mobile || effTier >= 2 ? 512 : 1024;
+    const targetDprScale = effTier >= 3 ? 0.88 : 1.0;
+
+    godRays.setEnabled(!hideGodRays);
+    setSimpleCaustics(simpleCaust);
+    fishSchool.setQualityRatio(fishRatio);
+    bubbleSystem.setMaxCount(maxBubbles);
+    marineSnow.setCount(snowCount);
+    splashSystem.setQualityScale(splashScale);
+
     if (ctx.lights.keyLight.shadow.mapSize.x !== targetShadowSize) {
       ctx.lights.keyLight.shadow.mapSize.set(targetShadowSize, targetShadowSize);
       if (ctx.lights.keyLight.shadow.map) {
         ctx.lights.keyLight.shadow.map.dispose();
         ctx.lights.keyLight.shadow.map = null;
       }
+    }
+
+    if (ctx.setAdaptiveDprScale(targetDprScale)) {
+      splashSystem.setDpr(ctx.state.dpr);
+      bubbleSystem.setDpr(ctx.state.dpr);
+      marineSnow.setDpr(ctx.state.dpr);
     }
   }
 
@@ -242,6 +260,7 @@ async function bootstrap() {
     onSoundToggle: toggleAudio,
     onFpsToggle: (show) => {
       fpsHud.setVisible(show);
+      refreshHud();
     },
     onWaterLevel: (level) => {
       syncWaterLevel(level);
@@ -279,6 +298,19 @@ async function bootstrap() {
     },
   });
 
+  function refreshHud() {
+    fpsHud.update({
+      fps: currentFps,
+      width: ctx.state.width,
+      height: ctx.state.height,
+      bufferWidth: canvas.width,
+      bufferHeight: canvas.height,
+      dpr: ctx.state.dpr,
+      qualityTier,
+      mobile: wasMobileLayout,
+    });
+  }
+
   let wasMobileLayout = isMobileViewport();
   applyPerformanceProfile(wasMobileLayout);
   if (wasMobileLayout) {
@@ -290,6 +322,7 @@ async function bootstrap() {
     if (e.key === 'f' || e.key === 'F') {
       const next = !fpsHud.isVisible();
       fpsHud.setVisible(next);
+      refreshHud();
     }
   });
 
@@ -413,41 +446,29 @@ async function bootstrap() {
       frameCount = 0;
       fpsWindowStart = now;
 
-      // Adaptive DPR scaler: gently optimize only on severe sustained lag, never drop below 1.0x
-      if (currentFps < 36) {
+      // Quality governor: shed god-rays, caustics, particles and fish FIRST; DPR is last-resort (floor >= 1.5 desktop / 1.25 mobile)
+      if (currentFps < 46 && qualityTier < 3) {
         lowFpsStreak++;
         highFpsStreak = 0;
-        if (lowFpsStreak >= 3) {
+        if (lowFpsStreak >= 2) {
           lowFpsStreak = 0;
-          if (ctx.setAdaptiveDprScale(ctx.state.dprScale - 0.1)) {
-            splashSystem.setDpr(ctx.state.dpr);
-            bubbleSystem.setDpr(ctx.state.dpr);
-            marineSnow.setDpr(ctx.state.dpr);
-          }
+          qualityTier = Math.min(3, qualityTier + 1);
+          applyPerformanceProfile(wasMobileLayout);
         }
-      } else if (currentFps >= 52) {
+      } else if (currentFps >= 54 && qualityTier > 0) {
         highFpsStreak++;
         lowFpsStreak = 0;
-        if (highFpsStreak >= 3) {
+        if (highFpsStreak >= 2) {
           highFpsStreak = 0;
-          if (ctx.setAdaptiveDprScale(ctx.state.dprScale + 0.1)) {
-            splashSystem.setDpr(ctx.state.dpr);
-            bubbleSystem.setDpr(ctx.state.dpr);
-            marineSnow.setDpr(ctx.state.dpr);
-          }
+          qualityTier = Math.max(0, qualityTier - 1);
+          applyPerformanceProfile(wasMobileLayout);
         }
       } else {
         lowFpsStreak = 0;
         highFpsStreak = 0;
       }
 
-      fpsHud.update({
-        fps: currentFps,
-        width: ctx.state.width,
-        height: ctx.state.height,
-        dpr: ctx.state.dpr,
-        mobile: wasMobileLayout,
-      });
+      refreshHud();
     }
   }
 
@@ -483,6 +504,7 @@ async function bootstrap() {
     getAudioState: () => waterAudio.getState(),
     getPerformanceState: () => ({
       mobileProfile: wasMobileLayout,
+      qualityTier,
       godRaysVisible: godRays.group.visible,
       fishCount: fishSchool?.getTotalCount?.() ?? 0,
       shadowSize: ctx.lights.keyLight.shadow.mapSize.x,

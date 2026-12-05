@@ -101,8 +101,10 @@ export function injectCausticsMaterial(material, waveSim, options = {}) {
           cos(baseUv.x * 2.0 - uTime * 0.95)
         );
         float c1 = causticVoronoi(cUv + vec2(uTime * 0.14, uTime * 0.08), uTime * 1.15);
-        float c2 = uSimpleCaustics > 0.5 ? c1 * 0.75 : causticVoronoi(cUv * 1.32 + vec2(-uTime * 0.11, uTime * 0.13 + 3.7), -uTime * 0.92);
-        float cMix = clamp(c1 * 0.65 + c2 * 0.55, 0.0, 1.0) * (0.85 + 0.3 * clamp(uWaveAmp, 0.0, 2.0));
+        float c2 = uSimpleCaustics > 0.5
+          ? 0.0
+          : pow(0.5 + 0.5 * sin(cUv.x * 5.2 - uTime * 1.3) * cos(cUv.y * 5.2 + uTime * 1.1), 2.5) * 0.55;
+        float cMix = clamp(c1 * 0.72 + c2 * 0.55, 0.0, 1.0) * (0.85 + 0.3 * clamp(uWaveAmp, 0.0, 2.0));
         float xFade = exp(-pow(vCausticWorldPos.x * 0.085, 2.0));
         vec3 causticLight = vec3(0.28, 0.95, 0.88) * cMix * upFacing * uCausticIntensity * (0.45 + 0.55 * xFade);
         gl_FragColor.rgb += causticLight;

@@ -36,7 +36,7 @@ function createShapeFour() {
 function createShapeZero() {
   const s = 0.80;
   const shape = new THREE.Shape();
-  const steps = 48;
+  const steps = 128;
   const rx = 0.96 * s;
   const ry = 1.34 * s;
   const exp = 2 / 2.6;
@@ -74,68 +74,73 @@ function createShapeZero() {
  * Creates the three thick bevelled icy-frosted "4", "0", "4" digits placed at
  * ~22%, ~50%, and ~78% of viewport width with natural leaning poses.
  */
-export function createGlassDigits(scene, waveSim) {
+export function createGlassDigits(scene, waveSim, maxAnisotropy = 16) {
   const extrudeSettings = {
     depth: 0.40,
     bevelEnabled: true,
-    bevelThickness: 0.11,
-    bevelSize: 0.085,
-    bevelSegments: 7,
-    curveSegments: 24,
+    bevelThickness: 0.115,
+    bevelSize: 0.088,
+    bevelSegments: 12,
+    curveSegments: 40,
   };
 
   const matFourLeft = createFrostedGlassMaterial({
-    color: '#e6fcfd',
-    emissive: '#81e3eb',
-    emissiveIntensity: 0.15,
-    transmission: 0.66,
-    thickness: 1.2,
-    roughness: 0.11,
+    color: '#dff8fc',
+    emissive: '#47c0ce',
+    emissiveIntensity: 0.04,
+    roughness: 0.06,
+    opacity: 0.68,
+    maxAnisotropy,
     waveSim,
   });
 
   const matZero = createFrostedGlassMaterial({
-    color: '#e0fafc',
-    emissive: '#76dee8',
-    emissiveIntensity: 0.14,
-    transmission: 0.68,
-    thickness: 1.25,
-    roughness: 0.12,
+    color: '#d9f5fa',
+    emissive: '#42b8c7',
+    emissiveIntensity: 0.04,
+    roughness: 0.065,
+    opacity: 0.70,
+    maxAnisotropy,
     waveSim,
   });
 
   const matFourRight = createFrostedGlassMaterial({
-    color: '#e7fdfe',
-    emissive: '#84e5ec',
-    emissiveIntensity: 0.15,
-    transmission: 0.66,
-    thickness: 1.2,
-    roughness: 0.11,
+    color: '#e1f9fc',
+    emissive: '#47c0ce',
+    emissiveIntensity: 0.04,
+    roughness: 0.06,
+    opacity: 0.68,
+    maxAnisotropy,
     waveSim,
   });
 
   const geoFour = new THREE.ExtrudeGeometry(createShapeFour(), extrudeSettings);
   geoFour.center();
+  geoFour.computeVertexNormals();
   geoFour.computeBoundingBox();
 
   const geoZero = new THREE.ExtrudeGeometry(createShapeZero(), extrudeSettings);
   geoZero.center();
+  geoZero.computeVertexNormals();
   geoZero.computeBoundingBox();
 
   const digit4Left = new THREE.Mesh(geoFour, matFourLeft);
   digit4Left.name = 'digit-4-left';
   digit4Left.castShadow = true;
   digit4Left.receiveShadow = true;
+  digit4Left.renderOrder = 16;
 
   const digit0 = new THREE.Mesh(geoZero, matZero);
   digit0.name = 'digit-0';
   digit0.castShadow = true;
   digit0.receiveShadow = true;
+  digit0.renderOrder = 16;
 
   const digit4Right = new THREE.Mesh(geoFour.clone(), matFourRight);
   digit4Right.name = 'digit-4-right';
   digit4Right.castShadow = true;
   digit4Right.receiveShadow = true;
+  digit4Right.renderOrder = 16;
 
   const specs = [
     {

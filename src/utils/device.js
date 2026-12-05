@@ -6,9 +6,15 @@ export function isMobileViewport(width = window.innerWidth) {
   return width <= 768 || (navigator.maxTouchPoints > 0 && width <= 900);
 }
 
+export function getDprFloor(width = window.innerWidth) {
+  return isMobileViewport(width) ? 1.25 : 1.5;
+}
+
 export function getCappedDPR(width = window.innerWidth) {
-  const cap = isMobileViewport(width) ? 1.5 : 2.0;
-  return Math.min(window.devicePixelRatio || 1, cap);
+  const mobile = isMobileViewport(width);
+  const floor = getDprFloor(width);
+  const cap = mobile ? 1.5 : 2.0;
+  return Math.max(floor, Math.min(window.devicePixelRatio || 1, cap));
 }
 
 export function prefersReducedMotion() {

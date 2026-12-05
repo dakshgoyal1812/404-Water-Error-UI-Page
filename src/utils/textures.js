@@ -3,7 +3,7 @@ import * as THREE from 'three';
 /**
  * Generates a seamless tileable water micro-ripple normal map on an offscreen canvas.
  */
-export function createWaterNormalTexture(size = 256) {
+export function createWaterNormalTexture(size = 512, maxAnisotropy = 16) {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -60,6 +60,10 @@ export function createWaterNormalTexture(size = 256) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = Math.min(maxAnisotropy, 8);
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
   return tex;
 }

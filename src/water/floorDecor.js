@@ -21,7 +21,7 @@ export function getSandDuneHeight(x, z) {
 /**
  * Generates warm golden-tan rippled seabed sand textures (color + normal).
  */
-function createSandTextures(size = 256) {
+function createSandTextures(size = 1024, maxAnisotropy = 16) {
   const normalCanvas = document.createElement('canvas');
   normalCanvas.width = size;
   normalCanvas.height = size;
@@ -81,15 +81,24 @@ function createSandTextures(size = 256) {
   nCtx.putImageData(nImg, 0, 0);
   cCtx.putImageData(cImg, 0, 0);
 
+  const floorAniso = Math.min(maxAnisotropy, 8);
   const normalTex = new THREE.CanvasTexture(normalCanvas);
   normalTex.wrapS = THREE.RepeatWrapping;
   normalTex.wrapT = THREE.RepeatWrapping;
+  normalTex.anisotropy = floorAniso;
+  normalTex.generateMipmaps = true;
+  normalTex.minFilter = THREE.LinearMipmapLinearFilter;
+  normalTex.magFilter = THREE.LinearFilter;
   normalTex.repeat.set(8, 3.5);
 
   const colorTex = new THREE.CanvasTexture(colorCanvas);
   colorTex.wrapS = THREE.RepeatWrapping;
   colorTex.wrapT = THREE.RepeatWrapping;
   colorTex.colorSpace = THREE.SRGBColorSpace;
+  colorTex.anisotropy = floorAniso;
+  colorTex.generateMipmaps = true;
+  colorTex.minFilter = THREE.LinearMipmapLinearFilter;
+  colorTex.magFilter = THREE.LinearFilter;
   colorTex.repeat.set(8, 3.5);
 
   return { normalTex, colorTex };
@@ -158,7 +167,7 @@ function createSeaweedBladeGeometry(segments = 16) {
  * - 8 dark wet-looking boulders half-buried in sand
  * - 3 depth layers of seaweed (small back, mid, large soft-blurred foreground)
  */
-export function createFloorDecor(scene, waveSim, framing) {
+export function createFloorDecor(scene, waveSim, framing, maxAnisotropy = 16) {
   const group = new THREE.Group();
   group.name = 'floor-decor';
   group.position.y = framing.floorY;
@@ -168,7 +177,7 @@ export function createFloorDecor(scene, waveSim, framing) {
   const centerZ = (TANK_FRONT_Z + TANK_BACK_Z) * 0.5;
 
   // 1. Warm Rippled Sand Bed + Warm Cross-Section Sand Lip
-  const { normalTex: sandNormal, colorTex: sandColor } = createSandTextures(256);
+  const { normalTex: sandNormal, colorTex: sandColor } = createSandTextures(1024, maxAnisotropy);
   const sandGeo = new THREE.PlaneGeometry(spanWidth, floorDepth, 112, 28);
   sandGeo.rotateX(-Math.PI * 0.5);
   const sandPos = sandGeo.attributes.position;
@@ -192,6 +201,7 @@ export function createFloorDecor(scene, waveSim, framing) {
 
   const sandMesh = new THREE.Mesh(sandGeo, sandMat);
   sandMesh.receiveShadow = true;
+  sandMesh.renderOrder = -26;
   group.add(sandMesh);
 
   // Warm golden-earth cross-section skirt extending cleanly to bottom viewport edge
@@ -253,6 +263,7 @@ export function createFloorDecor(scene, waveSim, framing) {
     `,
   });
   const skirtMesh = new THREE.Mesh(skirtGeo, skirtMat);
+  skirtMesh.renderOrder = -25;
   group.add(skirtMesh);
 
   // 2. 8 Dark Wet-Looking Half-Buried Rocks
@@ -287,6 +298,7 @@ export function createFloorDecor(scene, waveSim, framing) {
     mesh.rotation.y = spec.rotY;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+    mesh.renderOrder = -16;
     group.add(mesh);
     rockMeshes.push(mesh);
     rockObstacles.push({ x: spec.x, z: spec.z, radius: spec.r * 1.1 });
@@ -318,7 +330,7 @@ export function createFloorDecor(scene, waveSim, framing) {
   const aLayer = new Float32Array(totalBlades);
 
   const seaweedMat = new THREE.ShaderMaterial({
-    transparent: true,
+    transparent: false,
     depthWrite: true,
     side: THREE.DoubleSide,
     uniforms: {
@@ -384,23 +396,17 @@ export function createFloorDecor(scene, waveSim, framing) {
         vec3 col = mix(baseTone, uTipColor, smoothstep(0.45, 0.98, vHeight));
         col *= mix(0.76, 1.24, vTint);
 
-        // Far back layer slightly darker/bluer; foreground layer lush emerald
+        // Far back layer darker/bluer; foreground layer darkened deeper emerald-green (no blur feathering)
         if (vLayer < 0.5) {
-          col = mix(col, vec3(0.04, 0.20, 0.22), 0.42);
+          col = mix(col * 0.78, vec3(0.03, 0.17, 0.19), 0.46);
+        } else if (vLayer > 1.5) {
+          col = mix(col * 0.74, vec3(0.02, 0.14, 0.10), 0.24);
         }
 
-        float topLit = 0.58 + 0.42 * abs(vNormalView.z);
-        col = col * topLit + vec3(0.05, 0.18, 0.12) * smoothstep(0.55, 1.0, vHeight) * 0.2;
+        float topLit = 0.60 + 0.40 * abs(vNormalView.z);
+        col = col * topLit + vec3(0.05, 0.18, 0.12) * smoothstep(0.55, 1.0, vHeight) * 0.18;
 
-        // Foreground layer gets soft out-of-focus lateral & tip feathering
-        float alpha = 1.0;
-        if (vLayer > 1.5) {
-          float edgeDist = abs(vUv.x - 0.5) * 2.0;
-          alpha = smoothstep(1.0, 0.35, edgeDist) * mix(0.88, 0.68, vHeight);
-          if (alpha < 0.04) discard;
-        }
-
-        gl_FragColor = vec4(col, alpha);
+        gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }
     `,
@@ -408,7 +414,7 @@ export function createFloorDecor(scene, waveSim, framing) {
 
   const seaweedMesh = new THREE.InstancedMesh(bladeGeo, seaweedMat, totalBlades);
   seaweedMesh.frustumCulled = false;
-  seaweedMesh.renderOrder = 10;
+  seaweedMesh.renderOrder = -6;
 
   const dummy = new THREE.Object3D();
   let idx = 0;
