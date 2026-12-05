@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Living UI — This page sank (404)</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%230b0c0e' stroke='%232dd4bf' stroke-width='2'/><path d='M16 7c-3.5 5-6 8.2-6 11.4a6 6 0 0 0 12 0C22 15.2 19.5 12 16 7z' fill='%232dd4bf' opacity='0.85'/></svg>" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/styles/main.css" />
+  </head>
+  <body>
+    <canvas id="scene-canvas" aria-label="Interactive underwater 404 scene"></canvas>
+
+    <div id="ui-overlay">
+      <header class="navbar" role="banner">
+        <a href="#top" class="brand" aria-label="Living UI Home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M12 2.8C8.3 8.1 5.6 11.7 5.6 15.1a6.4 6.4 0 0 0 12.8 0C18.4 11.7 15.7 8.1 12 2.8Z"
+                fill="url(#brandGrad)"
+                stroke="rgba(255,255,255,0.45)"
+                stroke-width="1.2"
+              />
+              <ellipse cx="10" cy="14.5" rx="1.4" ry="2.4" transform="rotate(-18 10 14.5)" fill="rgba(255,255,255,0.48)" />
+              <defs>
+                <linearGradient id="brandGrad" x1="6" y1="4" x2="18" y2="21" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#67e8f9" />
+                  <stop offset="1" stop-color="#0d9488" />
+                </linearGradient>
+              </defs>
+            </svg>
+          </span>
+          <span class="brand-name">Living UI</span>
+        </a>
+
+        <nav class="nav-actions" aria-label="Primary navigation">
+          <a href="#catalog" class="nav-link" data-nav-toast="Catalog preview is above the waterline">Catalog</a>
+          <a href="#pricing" class="nav-link" data-nav-toast="Pricing stays buoyant on the home page">Pricing</a>
+          <button type="button" class="nav-signin" data-nav-toast="Sign in is unavailable on this sunken 404 route">
+            Sign in
+          </button>
+        </nav>
+      </header>
+
+      <main class="hero" aria-labelledby="hero-title">
+        <div class="hero-inner">
+          <h1 id="hero-title" class="hero-title">This page sank</h1>
+          <p class="hero-subtitle">
+            Give the window a shake to stir the water, or fish a digit out and toss it back in.
+          </p>
+        </div>
+      </main>
+
+      <div id="corner-ui" class="corner-ui"></div>
+      <div id="toast-region" class="toast-region" aria-live="polite"></div>
+    </div>
+
+    <!-- SVG edge-refraction displacement filter for Apple Liquid Glass panels -->
+    <svg width="0" height="0" style="position:fixed;pointer-events:none;opacity:0" aria-hidden="true">
+      <defs>
+        <filter id="liquid-glass-refract" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency="0.015 0.022" numOctaves="2" seed="7" result="noise" />
+          <feGaussianBlur in="noise" stdDeviation="2.5" result="smoothNoise" />
+          <feDisplacementMap in="SourceGraphic" in2="smoothNoise" scale="14" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </defs>
+    </svg>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

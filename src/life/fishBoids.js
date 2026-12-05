@@ -1,0 +1,695 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+/**
+ * Species 1: Rounded oval Blue Tang reef fish (+X forward).
+ */
+function createTangGeometry() {
+  const body = new THREE.SphereGeometry(0.11, 14, 10);
+  body.scale(1.42, 0.92, 0.36);
+  const pos = body.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const taper = x < 0 ? 1.0 + x * 2.4 : 1.0 - x * 0.45;
+    pos.setY(i, y * Math.max(taper, 0.25));
+  }
+  body.computeVertexNormals();
+
+  const tail = new THREE.Shape();
+  tail.moveTo(-0.12, 0);
+  tail.lineTo(-0.26, 0.105);
+  tail.lineTo(-0.22, 0);
+  tail.lineTo(-0.26, -0.105);
+  tail.closePath();
+  const tailGeo = new THREE.ExtrudeGeometry(tail, { depth: 0.012, bevelEnabled: false });
+  tailGeo.translate(0, 0, -0.006);
+
+  const dorsal = new THREE.Shape();
+  dorsal.moveTo(0.05, 0.075);
+  dorsal.lineTo(-0.08, 0.135);
+  dorsal.lineTo(-0.11, 0.055);
+  dorsal.closePath();
+  const dorsalGeo = new THREE.ExtrudeGeometry(dorsal, { depth: 0.01, bevelEnabled: false });
+  dorsalGeo.translate(0, 0, -0.005);
+
+  const parts = [body.toNonIndexed(), tailGeo.toNonIndexed(), dorsalGeo.toNonIndexed()];
+  const merged = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose());
+  body.dispose();
+  tailGeo.dispose();
+  dorsalGeo.dispose();
+
+  const mPos = merged.attributes.position;
+  const colors = new Float32Array(mPos.count * 3);
+  const cRoyal = new THREE.Color('#2563eb');
+  const cDark = new THREE.Color('#0f172a');
+  const cSky = new THREE.Color('#38bdf8');
+  const cYellow = new THREE.Color('#facc15');
+  const tmp = new THREE.Color();
+
+  for (let i = 0; i < mPos.count; i++) {
+    const x = mPos.getX(i);
+    const y = mPos.getY(i);
+    if (x < -0.15) {
+      tmp.copy(cYellow); // classic blue-tang yellow tail accent
+    } else if (y > 0.06) {
+      tmp.copy(cDark).lerp(cRoyal, 0.45);
+    } else {
+      tmp.copy(cRoyal).lerp(cSky, THREE.MathUtils.clamp((0.06 - y) * 3.0, 0, 0.45));
+    }
+    if (x > 0.07 && x < 0.12 && y > 0.0 && y < 0.045) {
+      tmp.set('#05080f');
+    }
+    colors[i * 3] = tmp.r;
+    colors[i * 3 + 1] = tmp.g;
+    colors[i * 3 + 2] = tmp.b;
+  }
+  merged.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  merged.computeVertexNormals();
+  return merged;
+}
+
+/**
+ * Species 2: Striped Angelfish with tall diamond disc & sweeping vertical fins.
+ */
+function createAngelfishGeometry() {
+  const disc = new THREE.SphereGeometry(0.14, 14, 10);
+  disc.scale(1.05, 1.25, 0.26);
+
+  const fins = new THREE.Shape();
+  // Tall sweeping dorsal + ventral trailing fins + forked tail
+  fins.moveTo(0.06, 0.13);
+  fins.lineTo(-0.14, 0.31);
+  fins.lineTo(-0.12, 0.09);
+  fins.lineTo(-0.27, 0.09);
+  fins.lineTo(-0.21, 0.0);
+  fins.lineTo(-0.27, -0.09);
+  fins.lineTo(-0.12, -0.09);
+  fins.lineTo(-0.15, -0.30);
+  fins.lineTo(0.05, -0.13);
+  fins.closePath();
+
+  const finsGeo = new THREE.ExtrudeGeometry(fins, { depth: 0.012, bevelEnabled: false });
+  finsGeo.translate(0, 0, -0.006);
+
+  const parts = [disc.toNonIndexed(), finsGeo.toNonIndexed()];
+  const merged = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose());
+  disc.dispose();
+  finsGeo.dispose();
+
+  const pos = merged.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const cSilver = new THREE.Color('#dce6ee');
+  const cStripe = new THREE.Color('#131b24');
+  const tmp = new THREE.Color();
+
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    // Bold vertical black-and-silver angelfish stripes
+    const stripeWave = Math.sin(x * 36.0 + 0.7);
+    tmp.copy(stripeWave > 0.15 ? cStripe : cSilver);
+    if (x > 0.06 && x < 0.12 && y > 0.0 && y < 0.055) {
+      tmp.set('#05080d');
+    }
+    colors[i * 3] = tmp.r;
+    colors[i * 3 + 1] = tmp.g;
+    colors[i * 3 + 2] = tmp.b;
+  }
+  merged.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  merged.computeVertexNormals();
+  return merged;
+}
+
+/**
+ * Species 3: Tiny sleek silver minnow (+X forward).
+ */
+function createSilverGeometry() {
+  const body = new THREE.SphereGeometry(0.08, 12, 8);
+  body.scale(1.8, 0.58, 0.34);
+
+  const tail = new THREE.Shape();
+  tail.moveTo(-0.11, 0);
+  tail.lineTo(-0.21, 0.065);
+  tail.lineTo(-0.17, 0);
+  tail.lineTo(-0.21, -0.065);
+  tail.closePath();
+  const tailGeo = new THREE.ExtrudeGeometry(tail, { depth: 0.008, bevelEnabled: false });
+  tailGeo.translate(0, 0, -0.004);
+
+  const parts = [body.toNonIndexed(), tailGeo.toNonIndexed()];
+  const merged = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose());
+  body.dispose();
+  tailGeo.dispose();
+
+  const pos = merged.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const cBack = new THREE.Color('#94a3b8');
+  const cBelly = new THREE.Color('#f1f5f9');
+  const tmp = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    tmp.copy(cBelly).lerp(cBack, THREE.MathUtils.clamp((y + 0.03) * 14.0, 0, 1));
+    if (x > 0.085 && y > -0.01 && y < 0.03) tmp.set('#0f172a');
+    colors[i * 3] = tmp.r;
+    colors[i * 3 + 1] = tmp.g;
+    colors[i * 3 + 2] = tmp.b;
+  }
+  merged.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  merged.computeVertexNormals();
+  return merged;
+}
+
+/**
+ * Attaches spine S-curve undulation, fin flutter, surface caustic flicker,
+ * and depth water tinting to a species InstancedMesh material.
+ */
+function buildSpeciesMaterial(waveSim, speciesKey) {
+  const mat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: speciesKey === 'silver' ? 0.24 : 0.38,
+    metalness: speciesKey === 'silver' ? 0.42 : 0.08,
+  });
+
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = waveSim.uniforms.uTime;
+    shader.uniforms.uBaseWaterY = waveSim.uniforms.uBaseWaterY;
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+         attribute float aSwimPhase;
+         attribute float aSwimFreq;
+         attribute float aSwimAmp;
+         uniform float uTime;
+         varying float vFishDepth;
+         varying vec3 vFishWorldPos;`
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+         // Spine S-curve undulation increasing smoothly from snout (+X) toward tail (-X)
+         float bodyWeight = clamp((0.10 - transformed.x) / 0.36, 0.0, 1.0);
+         float finFlutter = abs(transformed.y) > 0.09 ? 1.35 : 1.0;
+         float sCurve = sin(uTime * aSwimFreq + aSwimPhase - transformed.x * 13.5);
+         transformed.z += sCurve * aSwimAmp * bodyWeight * bodyWeight * finFlutter;`
+      )
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+         vec4 fishWp = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
+         vFishWorldPos = fishWp.xyz;
+         vFishDepth = clamp((-fishWp.z + 1.2) / 3.8, 0.0, 1.0);`
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+         uniform float uTime;
+         uniform float uBaseWaterY;
+         varying float vFishDepth;
+         varying vec3 vFishWorldPos;`
+      )
+      .replace(
+        '#include <tonemapping_fragment>',
+        `
+         // Shared depth blue-teal tint for distant fish + subtle caustic shimmer near surface
+         vec3 deepBlue = vec3(0.04, 0.24, 0.34);
+         gl_FragColor.rgb = mix(gl_FragColor.rgb, deepBlue, vFishDepth * 0.48);
+
+         float nearSurf = smoothstep(uBaseWaterY - 1.5, uBaseWaterY - 0.1, vFishWorldPos.y);
+         float shimmer = pow(0.5 + 0.5 * sin(vFishWorldPos.x * 4.5 + uTime * 2.4 + vFishWorldPos.z * 3.1), 3.0);
+         gl_FragColor.rgb += vec3(0.10, 0.32, 0.34) * shimmer * nearSurf * (1.0 - vFishDepth * 0.6);
+         #include <tonemapping_fragment>
+        `
+      );
+  };
+  mat.customProgramCacheKey = () => `fish-steer-v2-${speciesKey}`;
+  return mat;
+}
+
+/**
+ * Multi-species, multi-school steering fish system with limited turn rate,
+ * roll banking, pitch, burst-and-glide speed profiles, obstacle whisker probes,
+ * noise wander, current push from sloshes/shakes, and depth cues.
+ */
+export function createFishSchool(scene, waveSim, floorDecor, floatingObjects, initialFraming) {
+  const MAX_TANG = 18;
+  const MAX_ANGEL = 3;
+  const MAX_SILVER = 10;
+
+  const speciesSpecs = [
+    { key: 'tang', maxCount: MAX_TANG, geo: createTangGeometry(), mat: buildSpeciesMaterial(waveSim, 'tang') },
+    { key: 'angel', maxCount: MAX_ANGEL, geo: createAngelfishGeometry(), mat: buildSpeciesMaterial(waveSim, 'angel') },
+    { key: 'silver', maxCount: MAX_SILVER, geo: createSilverGeometry(), mat: buildSpeciesMaterial(waveSim, 'silver') },
+  ];
+
+  const meshes = {};
+  const swimAttrs = {};
+
+  for (const sp of speciesSpecs) {
+    const aPhase = new Float32Array(sp.maxCount);
+    const aFreq = new Float32Array(sp.maxCount);
+    const aAmp = new Float32Array(sp.maxCount);
+    sp.geo.setAttribute('aSwimPhase', new THREE.InstancedBufferAttribute(aPhase, 1));
+    sp.geo.setAttribute('aSwimFreq', new THREE.InstancedBufferAttribute(aFreq, 1));
+    sp.geo.setAttribute('aSwimAmp', new THREE.InstancedBufferAttribute(aAmp, 1));
+
+    const inst = new THREE.InstancedMesh(sp.geo, sp.mat, sp.maxCount);
+    inst.frustumCulled = false;
+    inst.renderOrder = 8;
+    scene.add(inst);
+
+    meshes[sp.key] = inst;
+    swimAttrs[sp.key] = { aPhase, aFreq, aAmp, maxCount: sp.maxCount, activeCount: sp.maxCount };
+  }
+
+  // Build individual fish agents across 3 schools at distinct depths + 5 loners
+  const agents = [];
+  const personalities = ['shy', 'bold', 'lazy'];
+  const schoolCenters = [
+    { x: -3.2, yFrac: 0.34, z: -0.6 }, // School 0: upper-left/mid blue tangs
+    { x: 2.6, yFrac: 0.62, z: -1.1 },  // School 1: mid-deep right tangs
+    { x: -0.4, yFrac: 0.45, z: -0.9 }, // School 2: silver minnows center
+  ];
+
+  let speciesIndices = { tang: 0, angel: 0, silver: 0 };
+
+  function spawnAgent(species, groupId, isLoner) {
+    const idx = speciesIndices[species]++;
+    const personality = personalities[(idx + groupId) % 3];
+    const center = groupId >= 0 ? schoolCenters[groupId] : { x: (Math.random() - 0.5) * 10, yFrac: 0.25 + Math.random() * 0.55, z: -1.8 + Math.random() * 2.4 };
+
+    const startX = center.x + (Math.random() - 0.5) * 2.2;
+    const startY = THREE.MathUtils.lerp(initialFraming.floorY + 0.8, -0.4, center.yFrac) + (Math.random() - 0.5) * 0.7;
+    const startZ = THREE.MathUtils.clamp(center.z + (Math.random() - 0.5) * 1.1, -2.1, 0.8);
+
+    const sizeMult =
+      species === 'silver'
+        ? 0.6 + Math.random() * 0.25
+        : species === 'angel'
+          ? 1.05 + Math.random() * 0.32
+          : 0.78 + Math.random() * 0.52;
+
+    const baseMaxSpeed =
+      species === 'silver'
+        ? 2.2 + Math.random() * 0.6
+        : species === 'angel'
+          ? 1.2 + Math.random() * 0.35
+          : 1.55 + Math.random() * 0.55;
+
+    const heading = new THREE.Vector3(Math.random() > 0.5 ? 1 : -1, (Math.random() - 0.5) * 0.15, (Math.random() - 0.5) * 0.2).normalize();
+
+    agents.push({
+      species,
+      localIndex: idx,
+      groupId,
+      isLoner,
+      personality,
+      pos: new THREE.Vector3(startX, startY, startZ),
+      heading,
+      speed: baseMaxSpeed * 0.7,
+      baseSpeed: baseMaxSpeed,
+      maxTurnRate: species === 'angel' ? 1.65 : species === 'silver' ? 2.85 : 2.15,
+      prefDepthFrac: THREE.MathUtils.clamp(center.yFrac + (Math.random() - 0.5) * 0.12, 0.15, 0.82),
+      scale: sizeMult,
+      phase: Math.random() * Math.PI * 2,
+      wanderSeed: Math.random() * 100,
+      burstTimer: Math.random() * 3.0,
+      fleeTimer: 0,
+      roll: 0,
+      prevYaw: Math.atan2(heading.z, heading.x),
+      prevPos: new THREE.Vector3(startX, startY, startZ),
+      prevQuat: new THREE.Quaternion(),
+      currQuat: new THREE.Quaternion(),
+    });
+
+    swimAttrs[species].aPhase[idx] = Math.random() * Math.PI * 2;
+    swimAttrs[species].aFreq[idx] = 7.5;
+    swimAttrs[species].aAmp[idx] = 0.04;
+  }
+
+  // School 0: 7 tangs, School 1: 7 tangs, School 2: 9 silvers, plus 4 tang loners + 3 angelfish loners + 1 silver loner
+  for (let i = 0; i < 7; i++) spawnAgent('tang', 0, false);
+  for (let i = 0; i < 7; i++) spawnAgent('tang', 1, false);
+  for (let i = 0; i < 9; i++) spawnAgent('silver', 2, false);
+  for (let i = 0; i < 4; i++) spawnAgent('tang', -1, true);
+  for (let i = 0; i < 3; i++) spawnAgent('angel', -1, true);
+  spawnAgent('silver', -1, true);
+
+  for (const sp of speciesSpecs) {
+    sp.geo.attributes.aSwimPhase.needsUpdate = true;
+    sp.geo.attributes.aSwimFreq.needsUpdate = true;
+    sp.geo.attributes.aSwimAmp.needsUpdate = true;
+  }
+
+  // Precompute obstacle radii for whisker probing
+  const obstacleMeta = floatingObjects.map((item) => {
+    const src = item.colliderMesh ?? item.mesh;
+    src.geometry.computeBoundingBox();
+    const b = src.geometry.boundingBox;
+    return {
+      item,
+      rx: (b.max.x - b.min.x) * 0.56 + 0.34,
+      ry: (b.max.y - b.min.y) * 0.56 + 0.32,
+      rz: (b.max.z - b.min.z) * 0.56 + 0.45,
+    };
+  });
+
+  // Zero-allocation scratch variables
+  const desired = new THREE.Vector3();
+  const sep = new THREE.Vector3();
+  const ali = new THREE.Vector3();
+  const coh = new THREE.Vector3();
+  const diff = new THREE.Vector3();
+  const probe = new THREE.Vector3();
+  const probeLeft = new THREE.Vector3();
+  const probeRight = new THREE.Vector3();
+  const toOther = new THREE.Vector3();
+  const rightVec = new THREE.Vector3();
+  const orthoUp = new THREE.Vector3();
+  const upWorld = new THREE.Vector3(0, 1, 0);
+  const lookMat = new THREE.Matrix4();
+  const rollQuat = new THREE.Quaternion();
+  const qTarget = new THREE.Quaternion();
+  const dummy = new THREE.Object3D();
+
+  let splashPulse = null;
+  let currentSurgeX = 0;
+  let simClock = 0;
+  let mobileScale = 1.0;
+
+  function fleeFromPoint(x, y) {
+    splashPulse = { x, y, timer: 2.4 };
+  }
+
+  function applyWaterCurrent(impulseX) {
+    currentSurgeX = THREE.MathUtils.clamp(currentSurgeX + impulseX, -4.5, 4.5);
+  }
+
+  function setQualityRatio(ratio) {
+    mobileScale = THREE.MathUtils.clamp(ratio, 0.35, 1.0);
+    for (const sp of speciesSpecs) {
+      const target = Math.max(1, Math.round(sp.maxCount * mobileScale));
+      swimAttrs[sp.key].activeCount = target;
+      meshes[sp.key].count = target;
+    }
+  }
+
+  // Kept for backward-compatible API calls from main.js
+  function setCount(count) {
+    setQualityRatio(count / 24);
+  }
+
+  function checkWhiskerPenalty(pt, outPush) {
+    let hit = false;
+    for (let k = 0; k < obstacleMeta.length; k++) {
+      const obs = obstacleMeta[k];
+      const op = obs.item.mesh.position;
+      const dx = (pt.x - op.x) / obs.rx;
+      const dy = (pt.y - op.y) / obs.ry;
+      const dz = (pt.z - op.z) / obs.rz;
+      const d = Math.hypot(dx, dy, dz);
+      if (d < 1.25 && d > 0.001) {
+        const w = (1.25 - d) * 3.8;
+        outPush.x += (dx / d) * w;
+        outPush.y += (dy / d) * w;
+        outPush.z += (dz / d) * w * 0.7;
+        hit = true;
+      }
+    }
+    const rocks = floorDecor.rockObstacles;
+    for (let k = 0; k < rocks.length; k++) {
+      const r = rocks[k];
+      const rdx = pt.x - r.x;
+      const rdz = pt.z - r.z;
+      const rDist = Math.hypot(rdx, rdz);
+      const rTop = floorDecor.getWorldSandY(r.x, r.z) + r.radius * 0.95;
+      if (rDist < r.radius + 0.52 && pt.y < rTop + 0.45) {
+        outPush.y += 3.5;
+        if (rDist > 0.01) {
+          outPush.x += (rdx / rDist) * 2.2;
+          outPush.z += (rdz / rDist) * 2.2;
+        }
+        hit = true;
+      }
+    }
+    return hit;
+  }
+
+  function step(dt, framing, pointerWorld, reducedMotion = false, crabState = null) {
+    simClock += dt;
+    currentSurgeX *= Math.exp(-1.5 * dt);
+
+    if (splashPulse) {
+      splashPulse.timer -= dt;
+      if (splashPulse.timer <= 0) splashPulse = null;
+    }
+
+    const motionScale = reducedMotion ? 0.35 : 1.0;
+    const minX = framing.left + 0.65;
+    const maxX = framing.right - 0.65;
+    const minZ = -2.2;
+    const maxZ = 1.25;
+
+    for (let i = 0; i < agents.length; i++) {
+      const a = agents[i];
+      const spAttr = swimAttrs[a.species];
+      if (a.localIndex >= spAttr.activeCount) continue;
+
+      a.prevPos.copy(a.pos);
+      a.prevQuat.copy(a.currQuat);
+
+      desired.copy(a.heading).multiplyScalar(1.2);
+
+      // 1. Noise-based wander so fish curve organically and never swim rigidly straight
+      const wA = Math.sin(simClock * 0.85 + a.wanderSeed) * 0.65 + Math.cos(simClock * 0.37 + a.phase) * 0.45;
+      const wB = Math.cos(simClock * 0.72 + a.wanderSeed * 1.4) * 0.35;
+      desired.x += Math.cos(wA * 2.1) * 0.45;
+      desired.y += wB * 0.38;
+      desired.z += Math.sin(wA * 1.7) * 0.42;
+
+      // 2. Limited-vision-cone separation, alignment, cohesion
+      sep.set(0, 0, 0);
+      ali.set(0, 0, 0);
+      coh.set(0, 0, 0);
+      let sepN = 0;
+      let flockN = 0;
+
+      for (let j = 0; j < agents.length; j++) {
+        if (i === j) continue;
+        const b = agents[j];
+        if (b.localIndex >= swimAttrs[b.species].activeCount) continue;
+
+        diff.subVectors(a.pos, b.pos);
+        const d = diff.length();
+        if (d < 0.0001) continue;
+
+        if (d < 0.78) {
+          sep.addScaledVector(diff, 1.0 / (d * d));
+          sepN++;
+        }
+
+        // Vision cone check + same-species/group preference (loners mostly ignore schooling)
+        if (!a.isLoner && d < 2.35 && (b.species === a.species || b.groupId === a.groupId)) {
+          toOther.copy(diff).multiplyScalar(-1 / d);
+          if (a.heading.dot(toOther) > -0.35) {
+            ali.add(b.heading);
+            coh.add(b.pos);
+            flockN++;
+          }
+        }
+      }
+
+      if (sepN > 0) {
+        sep.divideScalar(sepN).normalize().multiplyScalar(2.4);
+        desired.add(sep);
+      }
+      if (flockN > 0) {
+        ali.divideScalar(flockN).normalize().multiplyScalar(1.25);
+        coh.divideScalar(flockN).sub(a.pos).normalize().multiplyScalar(0.95);
+        desired.add(ali).add(coh);
+      }
+
+      // 3. Soft depth band + soft wall boundary anticipation (turn early, never bounce)
+      const surfY = waveSim.getHeightAt(a.pos.x, a.pos.z) - 0.30;
+      const sandY = floorDecor.getWorldSandY(a.pos.x, a.pos.z) + 0.48;
+      const spanY = Math.max(surfY - sandY, 0.5);
+      const targetY = surfY - a.prefDepthFrac * spanY;
+      desired.y += (targetY - a.pos.y) * 0.95;
+
+      const margin = 1.4;
+      if (a.pos.x < minX + margin) desired.x += ((minX + margin - a.pos.x) / margin) * 3.4;
+      if (a.pos.x > maxX - margin) desired.x -= ((a.pos.x - (maxX - margin)) / margin) * 3.4;
+      if (a.pos.z < minZ + 0.75) desired.z += ((minZ + 0.75 - a.pos.z) / 0.75) * 2.8;
+      if (a.pos.z > maxZ - 0.65) desired.z -= ((a.pos.z - (maxZ - 0.65)) / 0.65) * 2.8;
+      if (a.pos.y > surfY - 0.35) desired.y -= ((a.pos.y - (surfY - 0.35)) / 0.35) * 4.5;
+      if (a.pos.y < sandY + 0.35) desired.y += ((sandY + 0.35 - a.pos.y) / 0.35) * 4.5;
+
+      // 4. Whisker look-ahead obstacle avoidance (digits, rocks, crab)
+      probe.copy(a.pos).addScaledVector(a.heading, 0.85);
+      rightVec.crossVectors(upWorld, a.heading).normalize();
+      probeLeft.copy(a.pos).addScaledVector(a.heading, 0.65).addScaledVector(rightVec, 0.35);
+      probeRight.copy(a.pos).addScaledVector(a.heading, 0.65).addScaledVector(rightVec, -0.35);
+
+      checkWhiskerPenalty(probe, desired);
+      checkWhiskerPenalty(probeLeft, desired);
+      checkWhiskerPenalty(probeRight, desired);
+
+      if (crabState) {
+        const cdx = a.pos.x - crabState.x;
+        const cdy = a.pos.y - (floorDecor.getWorldSandY(crabState.x, crabState.z) + 0.2);
+        const cd = Math.hypot(cdx, cdy);
+        if (cd < 1.15 && cd > 0.01) {
+          desired.x += (cdx / cd) * 2.8;
+          desired.y += 2.2;
+        }
+      }
+
+      // 5. Flee from pointer & splashes (shy fish scatter stronger, recover over 2-3s)
+      const shyMult = a.personality === 'shy' ? 1.45 : a.personality === 'lazy' ? 0.72 : 1.0;
+      if (pointerWorld?.active) {
+        const pdx = a.pos.x - pointerWorld.x;
+        const pdy = a.pos.y - pointerWorld.y;
+        const pd = Math.hypot(pdx, pdy);
+        if (pd < 2.2 && pd > 0.01) {
+          const panic = (1 - pd / 2.2) * 5.8 * shyMult;
+          desired.x += (pdx / pd) * panic;
+          desired.y += (pdy / pd) * panic;
+          a.fleeTimer = Math.max(a.fleeTimer, 1.8);
+        }
+      }
+
+      if (splashPulse) {
+        const sdx = a.pos.x - splashPulse.x;
+        const sdy = a.pos.y - splashPulse.y;
+        const sd = Math.hypot(sdx, sdy);
+        if (sd < 3.2 && sd > 0.01) {
+          const panic = (1 - sd / 3.2) * 5.2 * (splashPulse.timer / 2.4) * shyMult;
+          desired.x += (sdx / sd) * panic;
+          desired.y += (sdy / sd) * panic;
+          a.fleeTimer = Math.max(a.fleeTimer, 2.2);
+        }
+      }
+
+      a.fleeTimer = Math.max(0, a.fleeTimer - dt);
+
+      // 6. Burst-and-glide speed variation
+      a.burstTimer += dt;
+      const glideCycle = 0.55 + 0.45 * Math.sin(a.burstTimer * 1.45 + a.phase);
+      const lazyFactor = a.personality === 'lazy' ? 0.72 : a.personality === 'bold' ? 1.14 : 0.96;
+      const fleeBoost = a.fleeTimer > 0 ? 1.55 : 1.0;
+      const targetSpeed = a.baseSpeed * (0.52 + 0.62 * glideCycle) * lazyFactor * fleeBoost * motionScale;
+      a.speed += (targetSpeed - a.speed) * Math.min(1, dt * 3.4);
+
+      // 7. Smooth limited-rate heading turn (no instant flipping!)
+      if (desired.lengthSq() > 1e-5) {
+        desired.normalize();
+        const dot = THREE.MathUtils.clamp(a.heading.dot(desired), -1, 1);
+        const angle = Math.acos(dot);
+        const maxTurn = a.maxTurnRate * (a.fleeTimer > 0 ? 1.45 : 1.0) * dt;
+        if (angle > 0.001) {
+          const t = Math.min(1, maxTurn / angle);
+          a.heading.lerp(desired, t).normalize();
+        }
+      }
+
+      // Apply velocity + decaying slosh/shake water current
+      a.pos.addScaledVector(a.heading, a.speed * dt);
+      a.pos.x += currentSurgeX * 0.55 * dt;
+
+      // Hard clamp strictly inside water tank & outside object cores
+      const hardTop = waveSim.getHeightAt(a.pos.x, a.pos.z) - 0.22;
+      const hardBottom = floorDecor.getWorldSandY(a.pos.x, a.pos.z) + 0.30;
+      a.pos.x = THREE.MathUtils.clamp(a.pos.x, minX, maxX);
+      a.pos.y = THREE.MathUtils.clamp(a.pos.y, hardBottom, Math.max(hardTop, hardBottom + 0.25));
+      a.pos.z = THREE.MathUtils.clamp(a.pos.z, minZ, maxZ);
+
+      for (let k = 0; k < obstacleMeta.length; k++) {
+        const obs = obstacleMeta[k];
+        const op = obs.item.mesh.position;
+        const dx = (a.pos.x - op.x) / obs.rx;
+        const dy = (a.pos.y - op.y) / obs.ry;
+        const dz = (a.pos.z - op.z) / obs.rz;
+        const ellipDist = Math.hypot(dx, dy, dz);
+        if (ellipDist < 1.03 && ellipDist > 0.0001) {
+          const sc = 1.03 / ellipDist;
+          a.pos.x = op.x + dx * sc * obs.rx;
+          a.pos.y = op.y + dy * sc * obs.ry;
+          a.pos.z = op.z + dz * sc * obs.rz;
+        }
+      }
+
+      // 8. Orientation with roll banking into turns + pitch along climb/dive
+      const yaw = Math.atan2(a.heading.z, a.heading.x);
+      let dYaw = yaw - a.prevYaw;
+      if (dYaw > Math.PI) dYaw -= Math.PI * 2;
+      if (dYaw < -Math.PI) dYaw += Math.PI * 2;
+      a.prevYaw = yaw;
+      const targetRoll = THREE.MathUtils.clamp((-dYaw / Math.max(dt, 0.008)) * 0.14, -0.48, 0.48);
+      a.roll += (targetRoll - a.roll) * Math.min(1, dt * 6.0);
+
+      rightVec.crossVectors(upWorld, a.heading);
+      if (rightVec.lengthSq() < 1e-4) rightVec.set(0, 0, 1);
+      rightVec.normalize();
+      orthoUp.crossVectors(a.heading, rightVec).normalize();
+      lookMat.makeBasis(a.heading, orthoUp, rightVec);
+      qTarget.setFromRotationMatrix(lookMat);
+      rollQuat.setFromAxisAngle(a.heading, a.roll);
+      qTarget.premultiply(rollQuat);
+      a.currQuat.copy(qTarget);
+
+      // Update tail frequency/amplitude proportionally to speed (still wiggles gently at idle)
+      spAttr.aFreq[a.localIndex] = 4.5 + a.speed * 4.2;
+      spAttr.aAmp[a.localIndex] = 0.025 + Math.min(a.speed * 0.022, 0.055);
+    }
+
+    for (const sp of speciesSpecs) {
+      sp.geo.attributes.aSwimFreq.needsUpdate = true;
+      sp.geo.attributes.aSwimAmp.needsUpdate = true;
+    }
+  }
+
+  /**
+   * Zero-allocation render interpolation across fixed 60Hz fish updates.
+   */
+  function interpolateRender(alpha) {
+    const t = THREE.MathUtils.clamp(alpha, 0, 1);
+    for (let i = 0; i < agents.length; i++) {
+      const a = agents[i];
+      if (a.localIndex >= swimAttrs[a.species].activeCount) continue;
+      dummy.position.lerpVectors(a.prevPos, a.pos, t);
+      dummy.quaternion.slerpQuaternions(a.prevQuat, a.currQuat, t);
+      dummy.scale.setScalar(a.scale);
+      dummy.updateMatrix();
+      meshes[a.species].setMatrixAt(a.localIndex, dummy.matrix);
+    }
+    for (let i = 0; i < speciesSpecs.length; i++) {
+      meshes[speciesSpecs[i].key].instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  function getTotalCount() {
+    let total = 0;
+    for (const sp of speciesSpecs) total += swimAttrs[sp.key].activeCount;
+    return total;
+  }
+
+  return {
+    meshes,
+    agents,
+    fleeFromPoint,
+    applyWaterCurrent,
+    setQualityRatio,
+    setCount,
+    getTotalCount,
+    step,
+    interpolateRender,
+  };
+}
