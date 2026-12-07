@@ -89,10 +89,11 @@ export function createWaveSimulation(initialWaterLevel = 0.45) {
     const base = uniforms.uBaseWaterY.value;
 
     let h =
-      Math.sin(x * 0.78 + z * 0.24 + t * 1.45) * 0.068 +
-      Math.sin(x * 1.42 - z * 0.55 - t * 1.95) * 0.036 +
-      Math.cos(x * 2.35 + z * 0.92 + t * 2.55) * 0.018 +
-      Math.sin(x * 0.36 - t * 0.85) * 0.045;
+      Math.sin(x * 0.78 + z * 0.28 + t * 1.38) * 0.056 +
+      Math.sin(x * 1.48 - z * 0.62 - t * 1.85) * 0.032 +
+      Math.cos(x * 2.45 + z * 1.05 + t * 2.40) * 0.016 +
+      Math.sin(x * 3.70 - z * 1.75 + t * 3.10) * 0.008 +
+      Math.sin(x * 0.36 - t * 0.82) * 0.042;
 
     h *= amp;
 
@@ -144,10 +145,11 @@ export const WAVE_GLSL_SNIPPET = /* glsl */ `
     float t = uTime;
 
     float h =
-      sin(x * 0.78 + z * 0.24 + t * 1.45) * 0.068 +
-      sin(x * 1.42 - z * 0.55 - t * 1.95) * 0.036 +
-      cos(x * 2.35 + z * 0.92 + t * 2.55) * 0.018 +
-      sin(x * 0.36 - t * 0.85) * 0.045;
+      sin(x * 0.78 + z * 0.28 + t * 1.38) * 0.056 +
+      sin(x * 1.48 - z * 0.62 - t * 1.85) * 0.032 +
+      cos(x * 2.45 + z * 1.05 + t * 2.40) * 0.016 +
+      sin(x * 3.70 - z * 1.75 + t * 3.10) * 0.008 +
+      sin(x * 0.36 - t * 0.82) * 0.042;
 
     h *= uWaveAmp;
 

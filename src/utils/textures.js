@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
 /**
- * Generates a seamless tileable water micro-ripple normal map on an offscreen canvas.
+ * Generates a seamless tileable 512x512 multi-octave water normal map combining
+ * directional river/wind ripples with fine capillary cross-chop.
  */
 export function createWaterNormalTexture(size = 512, maxAnisotropy = 16) {
   const canvas = document.createElement('canvas');
@@ -11,7 +12,6 @@ export function createWaterNormalTexture(size = 512, maxAnisotropy = 16) {
   const img = ctx.createImageData(size, size);
   const data = img.data;
 
-  // Seamless periodic multi-octave height field -> finite difference normal
   const heights = new Float32Array(size * size);
   const tau = Math.PI * 2;
 
@@ -19,17 +19,20 @@ export function createWaterNormalTexture(size = 512, maxAnisotropy = 16) {
     const v = (y / size) * tau;
     for (let x = 0; x < size; x++) {
       const u = (x / size) * tau;
+      // Directional swells + skewed wind-chop + fine capillary micro-facets
+      const warp = Math.sin(u * 2.0 + v * 1.0) * 0.35 + Math.cos(u * 1.0 - v * 3.0) * 0.25;
       const h =
-        Math.sin(u * 2 + v * 1) * 0.42 +
-        Math.cos(u * 3 - v * 2) * 0.28 +
-        Math.sin(u * 5 + v * 4 + 1.1) * 0.16 +
-        Math.cos(u * 7 - v * 6 + 2.4) * 0.09 +
-        Math.sin(u * 11 + v * 9) * 0.05;
+        Math.sin(u * 2.0 + v * 2.0 + warp) * 0.36 +
+        Math.cos(u * 3.0 - v * 2.0 - warp * 0.8) * 0.27 +
+        Math.sin(u * 5.0 + v * 4.0 + 1.3) * 0.16 +
+        Math.cos(u * 8.0 - v * 7.0 + 2.4) * 0.095 +
+        Math.sin(u * 13.0 + v * 11.0 + 0.7) * 0.055 +
+        Math.cos(u * 19.0 - v * 17.0) * 0.032;
       heights[y * size + x] = h;
     }
   }
 
-  const strength = 2.4;
+  const strength = 2.85;
   for (let y = 0; y < size; y++) {
     const ym = (y - 1 + size) % size;
     const yp = (y + 1) % size;

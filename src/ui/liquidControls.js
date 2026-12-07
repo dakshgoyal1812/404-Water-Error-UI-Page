@@ -127,8 +127,15 @@ export function createLiquidControls(container, handlers) {
   window.addEventListener('pointerup', stopDrag);
   window.addEventListener('pointercancel', stopDrag);
 
-  // Keep panel within bounds on window resize
+  // Keep panel within bounds or snap back to CSS responsive dock when resizing to narrow/short screens
   window.addEventListener('resize', () => {
+    if (window.innerWidth <= 768 || window.innerHeight <= 580) {
+      panel.style.left = '';
+      panel.style.top = '';
+      panel.style.bottom = '';
+      panel.style.transform = '';
+      return;
+    }
     if (!panel.style.left || !panel.style.top) return;
     const rect = panel.getBoundingClientRect();
     const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);

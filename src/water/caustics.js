@@ -104,9 +104,12 @@ export function injectCausticsMaterial(material, waveSim, options = {}) {
         float c2 = uSimpleCaustics > 0.5
           ? 0.0
           : pow(0.5 + 0.5 * sin(cUv.x * 5.2 - uTime * 1.3) * cos(cUv.y * 5.2 + uTime * 1.1), 2.5) * 0.55;
-        float cMix = clamp(c1 * 0.72 + c2 * 0.55, 0.0, 1.0) * (0.85 + 0.3 * clamp(uWaveAmp, 0.0, 2.0));
+        float cDisp = uSimpleCaustics > 0.5 ? c1 : causticVoronoi(cUv + vec2(uTime * 0.14 + 0.025, uTime * 0.08 - 0.02), uTime * 1.15);
+        float cMixG = clamp(c1 * 0.72 + c2 * 0.55, 0.0, 1.0) * (0.85 + 0.3 * clamp(uWaveAmp, 0.0, 2.0));
+        float cMixR = clamp(cDisp * 0.72 + c2 * 0.52, 0.0, 1.0) * (0.85 + 0.3 * clamp(uWaveAmp, 0.0, 2.0));
         float xFade = exp(-pow(vCausticWorldPos.x * 0.085, 2.0));
-        vec3 causticLight = vec3(0.28, 0.95, 0.88) * cMix * upFacing * uCausticIntensity * (0.45 + 0.55 * xFade);
+        vec3 causticRGB = vec3(cMixR * 0.42, cMixG * 0.96, cMixG * 0.88);
+        vec3 causticLight = causticRGB * upFacing * uCausticIntensity * (0.45 + 0.55 * xFade);
         gl_FragColor.rgb += causticLight;
         #include <tonemapping_fragment>
         `

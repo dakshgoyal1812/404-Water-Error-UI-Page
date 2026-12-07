@@ -97,7 +97,7 @@ export function createGodRays(scene, waveSim, framing) {
   const count = rayConfigs.length;
   const instanced = new THREE.InstancedMesh(geo, mat, count);
   instanced.frustumCulled = false;
-  instanced.renderOrder = 5;
+  instanced.renderOrder = 26;
 
   const aPhase = new Float32Array(count);
   const aStrength = new Float32Array(count);

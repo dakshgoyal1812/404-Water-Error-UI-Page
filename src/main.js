@@ -50,6 +50,32 @@ const maxAniso = ctx.renderer.capabilities.getMaxAnisotropy();
 const waterVolume = createWaterVolume(ctx.scene, waveSim, ctx.state.framing);
 const waterSurface = createWaterSurface(ctx.scene, waveSim, maxAniso);
 
+const refractTarget = new THREE.WebGLRenderTarget(
+  Math.max(Math.round(canvas.width * 0.5), 1),
+  Math.max(Math.round(canvas.height * 0.5), 1),
+  {
+    type: THREE.HalfFloatType,
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    format: THREE.RGBAFormat,
+    samples: 0,
+  }
+);
+waterVolume.setRefractTexture(refractTarget.texture);
+waterSurface.setRefractTexture(refractTarget.texture);
+waterVolume.setResolution(canvas.width, canvas.height);
+waterSurface.setResolution(canvas.width, canvas.height);
+
+function syncRefractTarget() {
+  const rw = Math.max(Math.round(canvas.width * 0.5), 1);
+  const rh = Math.max(Math.round(canvas.height * 0.5), 1);
+  if (refractTarget.width !== rw || refractTarget.height !== rh) {
+    refractTarget.setSize(rw, rh);
+  }
+  waterVolume.setResolution(canvas.width, canvas.height);
+  waterSurface.setResolution(canvas.width, canvas.height);
+}
+
 // Loop 3: Sand floor, rocks, swaying seaweed, caustics & god-rays
 const floorDecor = createFloorDecor(ctx.scene, waveSim, ctx.state.framing, maxAniso);
 const godRays = createGodRays(ctx.scene, waveSim, ctx.state.framing);
@@ -312,8 +338,9 @@ async function bootstrap() {
   }
 
   let wasMobileLayout = isMobileViewport();
+  let wasCompactLayout = isCompactLayout();
   applyPerformanceProfile(wasMobileLayout);
-  if (wasMobileLayout) {
+  if (wasMobileLayout || window.innerHeight <= 580) {
     liquidControls.setCollapsed(true);
   }
 
@@ -372,6 +399,7 @@ async function bootstrap() {
     splashSystem.setDpr(ctx.state.dpr);
     bubbleSystem?.setDpr(ctx.state.dpr);
     marineSnow.setDpr(ctx.state.dpr);
+    syncRefractTarget();
     ctx.backdropMat.uniforms.uWaterRatio.value = waveSim.state.waterLevel;
     physics?.updateBounds(framing);
 
@@ -382,10 +410,16 @@ async function bootstrap() {
         item.mesh.scale.setScalar(compact ? 0.80 : 1.0);
       }
     }
+    if (compact !== wasCompactLayout) {
+      wasCompactLayout = compact;
+      physics?.resetPositions(framing);
+    }
     if (nowMobile !== wasMobileLayout) {
       wasMobileLayout = nowMobile;
       applyPerformanceProfile(nowMobile);
-      liquidControls.setCollapsed(nowMobile);
+      liquidControls.setCollapsed(nowMobile || window.innerHeight <= 580);
+    } else if (window.innerHeight <= 580) {
+      liquidControls.setCollapsed(true);
     }
   }
   window.addEventListener('resize', onResize, { passive: true });
@@ -419,7 +453,31 @@ async function bootstrap() {
   function renderFrame(alpha) {
     physics.interpolateRender(alpha);
     fishSchool.interpolateRender(alpha);
+    syncRefractTarget();
+
+    // Pass A: capture linear HDR underwater scene into MSAA refraction buffer
+    const godRaysWasVisible = godRays.group.visible;
+    waterSurface.mesh.visible = false;
+    waterVolume.frontMesh.visible = false;
+    godRays.group.visible = false;
+    splashSystem.points.visible = false;
+    if (bubbleSystem) bubbleSystem.points.visible = false;
+
+    ctx.renderer.setRenderTarget(refractTarget);
     ctx.renderer.render(ctx.scene, ctx.camera);
+
+    // Pass B: render final screen frame with Snell refraction, Fresnel sky reflection & particles
+    waterSurface.mesh.visible = true;
+    waterVolume.frontMesh.visible = true;
+    godRays.group.visible = godRaysWasVisible;
+    splashSystem.points.visible = true;
+    if (bubbleSystem) bubbleSystem.points.visible = true;
+
+    const prevShadowAuto = ctx.renderer.shadowMap.autoUpdate;
+    ctx.renderer.shadowMap.autoUpdate = false;
+    ctx.renderer.setRenderTarget(null);
+    ctx.renderer.render(ctx.scene, ctx.camera);
+    ctx.renderer.shadowMap.autoUpdate = prevShadowAuto;
   }
 
   let lowFpsStreak = 0;

@@ -74,7 +74,7 @@ export function createBubbleSystem(scene, waveSim, floorDecor, floatingObjects) 
 
   const points = new THREE.Points(geo, mat);
   points.frustumCulled = false;
-  points.renderOrder = 24;
+  points.renderOrder = 27;
   scene.add(points);
 
   function spawnOne(x, y, z, sizeScale = 1.0) {

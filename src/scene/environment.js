@@ -11,12 +11,18 @@ export function createGlassEnvironment(renderer) {
   const envScene = new THREE.Scene();
   envScene.background = new THREE.Color('#203a43');
 
-  // Bright overhead & front-angled studio softboxes for pale icy bevel highlights
-  const topStripMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4.5, 5.2, 5.5) });
+  // Bright overhead & front-angled studio softboxes + crisp sun highlight for icy bevels
+  const topStripMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4.8, 5.4, 5.7) });
   const topStrip = new THREE.Mesh(new THREE.PlaneGeometry(24, 9), topStripMat);
   topStrip.position.set(0, 9, 4);
   topStrip.rotation.x = Math.PI * 0.45;
   envScene.add(topStrip);
+
+  const sunGlintMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4.8, 5.3, 5.5) });
+  const sunGlint = new THREE.Mesh(new THREE.CircleGeometry(1.4, 24), sunGlintMat);
+  sunGlint.position.set(4.5, 8.2, -5.5);
+  sunGlint.lookAt(0, 0, 0);
+  envScene.add(sunGlint);
 
   const frontSoftMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.1, 2.8, 3.0) });
   const frontPanel = new THREE.Mesh(new THREE.PlaneGeometry(24, 12), frontSoftMat);

@@ -73,7 +73,7 @@ export function createSplashSystem(scene, waveSim) {
 
   const points = new THREE.Points(geo, mat);
   points.frustumCulled = false;
-  points.renderOrder = 26;
+  points.renderOrder = 28;
   scene.add(points);
 
   function spawnSplash(x, y, z, strength = 1.0) {

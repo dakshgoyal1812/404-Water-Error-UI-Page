@@ -42,17 +42,21 @@ function createSandTextures(size = 1024, maxAnisotropy = 16) {
     for (let x = 0; x < size; x++) {
       const u = (x / size) * tau;
       const ripple =
-        Math.sin(u * 5 + Math.sin(v * 2) * 0.85) * 0.65 +
-        Math.sin(u * 9 - v * 2) * 0.2;
-      const grain = Math.sin(u * 37 + v * 29) * Math.cos(u * 19 - v * 31) * 0.14;
-      heights[y * size + x] = ripple + grain;
+        Math.sin(u * 5 + Math.sin(v * 2) * 0.85) * 0.60 +
+        Math.sin(u * 9 - v * 2) * 0.22;
+      const grain = Math.sin(u * 41 + v * 31) * Math.cos(u * 23 - v * 37) * 0.14;
+      // Natural scattered tiny river pebbles & mineral flecks embedded in rippled sand
+      const pebbleField = Math.sin(u * 17 + Math.cos(v * 13)) * Math.cos(v * 19 - Math.sin(u * 11));
+      const pebbleBump = pebbleField > 0.72 ? (pebbleField - 0.72) * 1.45 : 0.0;
+      heights[y * size + x] = ripple + grain + pebbleBump;
 
       const idx = (y * size + x) * 4;
-      const shade = 0.82 + ripple * 0.14 + grain * 0.15;
-      // Warm golden-ochre underwater sand
-      cImg.data[idx] = Math.min(255, Math.max(0, Math.round(196 * shade)));
-      cImg.data[idx + 1] = Math.min(255, Math.max(0, Math.round(170 * shade)));
-      cImg.data[idx + 2] = Math.min(255, Math.max(0, Math.round(118 * shade)));
+      const shade = 0.80 + ripple * 0.13 + grain * 0.14 - pebbleBump * 0.22;
+      const mineralTint = pebbleBump > 0.05 ? 0.82 : 1.0;
+      // Warm wet golden-ochre underwater sand with subtle dark pebble minerals
+      cImg.data[idx] = Math.min(255, Math.max(0, Math.round(192 * shade * mineralTint)));
+      cImg.data[idx + 1] = Math.min(255, Math.max(0, Math.round(166 * shade * mineralTint)));
+      cImg.data[idx + 2] = Math.min(255, Math.max(0, Math.round(114 * shade * mineralTint)));
       cImg.data[idx + 3] = 255;
     }
   }
@@ -172,7 +176,7 @@ export function createFloorDecor(scene, waveSim, framing, maxAnisotropy = 16) {
   group.name = 'floor-decor';
   group.position.y = framing.floorY;
 
-  const spanWidth = 38;
+  const spanWidth = 48;
   const floorDepth = TANK_FRONT_Z - TANK_BACK_Z + 0.8;
   const centerZ = (TANK_FRONT_Z + TANK_BACK_Z) * 0.5;
 
@@ -279,10 +283,10 @@ export function createFloorDecor(scene, waveSim, framing, maxAnisotropy = 16) {
   ];
 
   const rockMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#192222'),
+    color: new THREE.Color('#161f21'),
     vertexColors: true,
-    roughness: 0.34, // wet glossy underwater basalt sheen
-    metalness: 0.14,
+    roughness: 0.22, // glossy wet underwater stone sheen
+    metalness: 0.16,
   });
   injectCausticsMaterial(rockMat, waveSim, { intensity: 0.42, scale: 0.54 });
 

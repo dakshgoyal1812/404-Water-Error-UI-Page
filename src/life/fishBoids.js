@@ -137,10 +137,10 @@ function buildSpeciesMaterial(waveSim, speciesKey) {
         '#include <begin_vertex>',
         `#include <begin_vertex>
          vFishLocalPos = position;
-         // Spine S-curve undulation increasing smoothly from snout (+X) toward tail (-X)
+         // Spine S-curve undulation traveling head (+X) -> tail (-X) via continuous phase
          float bodyWeight = clamp((0.10 - transformed.x) / 0.36, 0.0, 1.0);
          float finFlutter = abs(transformed.y) > 0.09 ? 1.35 : 1.0;
-         float sCurve = sin(uTime * aSwimFreq + aSwimPhase - transformed.x * 13.5);
+         float sCurve = sin(aSwimPhase + transformed.x * 13.5);
          transformed.z += sCurve * aSwimAmp * bodyWeight * bodyWeight * finFlutter;`
       )
       .replace(
@@ -226,7 +226,7 @@ function buildSpeciesMaterial(waveSim, speciesKey) {
         `
       );
   };
-  mat.customProgramCacheKey = () => `fish-steer-crisp-v3-${speciesKey}`;
+  mat.customProgramCacheKey = () => `fish-steer-crisp-v4-${speciesKey}`;
   return mat;
 }
 
@@ -316,6 +316,7 @@ export function createFishSchool(scene, waveSim, floorDecor, floatingObjects, in
       prefDepthFrac: THREE.MathUtils.clamp(center.yFrac + (Math.random() - 0.5) * 0.12, 0.15, 0.82),
       scale: sizeMult,
       phase: Math.random() * Math.PI * 2,
+      swimPhase: Math.random() * Math.PI * 2,
       wanderSeed: Math.random() * 100,
       burstTimer: Math.random() * 3.0,
       fleeTimer: 0,
@@ -375,6 +376,25 @@ export function createFishSchool(scene, waveSim, floorDecor, floatingObjects, in
   const rollQuat = new THREE.Quaternion();
   const qTarget = new THREE.Quaternion();
   const dummy = new THREE.Object3D();
+
+  /** Build right-handed (det = +1) orientation with +X snout forward, +Y dorsal up, +Z right. */
+  function setFishQuaternion(heading, roll, outQuat) {
+    rightVec.crossVectors(heading, upWorld);
+    if (rightVec.lengthSq() < 1e-4) rightVec.set(0, 0, 1);
+    rightVec.normalize();
+    orthoUp.crossVectors(rightVec, heading).normalize();
+    lookMat.makeBasis(heading, orthoUp, rightVec);
+    outQuat.setFromRotationMatrix(lookMat);
+    if (roll !== 0) {
+      rollQuat.setFromAxisAngle(heading, roll);
+      outQuat.premultiply(rollQuat);
+    }
+  }
+
+  for (let i = 0; i < agents.length; i++) {
+    setFishQuaternion(agents[i].heading, 0, agents[i].currQuat);
+    agents[i].prevQuat.copy(agents[i].currQuat);
+  }
 
   let splashPulse = null;
   let currentSurgeX = 0;
@@ -529,10 +549,12 @@ export function createFishSchool(scene, waveSim, floorDecor, floatingObjects, in
       if (a.pos.y < sandY + 0.35) desired.y += ((sandY + 0.35 - a.pos.y) / 0.35) * 4.5;
 
       // 4. Whisker look-ahead obstacle avoidance (digits, rocks, crab)
-      probe.copy(a.pos).addScaledVector(a.heading, 0.85);
-      rightVec.crossVectors(upWorld, a.heading).normalize();
-      probeLeft.copy(a.pos).addScaledVector(a.heading, 0.65).addScaledVector(rightVec, 0.35);
-      probeRight.copy(a.pos).addScaledVector(a.heading, 0.65).addScaledVector(rightVec, -0.35);
+      probe.copy(a.pos).addScaledVector(a.heading, 1.05);
+      rightVec.crossVectors(a.heading, upWorld);
+      if (rightVec.lengthSq() < 1e-4) rightVec.set(0, 0, 1);
+      rightVec.normalize();
+      probeLeft.copy(a.pos).addScaledVector(a.heading, 0.78).addScaledVector(rightVec, -0.38);
+      probeRight.copy(a.pos).addScaledVector(a.heading, 0.78).addScaledVector(rightVec, 0.38);
 
       checkWhiskerPenalty(probe, desired);
       checkWhiskerPenalty(probeLeft, desired);
@@ -576,7 +598,8 @@ export function createFishSchool(scene, waveSim, floorDecor, floatingObjects, in
 
       a.fleeTimer = Math.max(0, a.fleeTimer - dt);
 
-      // 6. Burst-and-glide speed variation
+      // 6. Burst-and-glide speed variation + current flow steering (never push tail-first)
+      desired.x += currentSurgeX * 0.42;
       a.burstTimer += dt;
       const glideCycle = 0.55 + 0.45 * Math.sin(a.burstTimer * 1.45 + a.phase);
       const lazyFactor = a.personality === 'lazy' ? 0.72 : a.personality === 'bold' ? 1.14 : 0.96;
@@ -584,11 +607,18 @@ export function createFishSchool(scene, waveSim, floorDecor, floatingObjects, in
       const targetSpeed = a.baseSpeed * (0.52 + 0.62 * glideCycle) * lazyFactor * fleeBoost * motionScale;
       a.speed += (targetSpeed - a.speed) * Math.min(1, dt * 3.4);
 
-      // 7. Smooth limited-rate heading turn (no instant flipping!)
+      // 7. Smooth limited-rate heading turn with anti-180-snap lateral bias
       if (desired.lengthSq() > 1e-5) {
         desired.normalize();
         const dot = THREE.MathUtils.clamp(a.heading.dot(desired), -1, 1);
-        const angle = Math.acos(dot);
+        if (dot < -0.92) {
+          rightVec.crossVectors(a.heading, upWorld);
+          if (rightVec.lengthSq() < 1e-4) rightVec.set(0, 0, 1);
+          rightVec.normalize();
+          desired.addScaledVector(rightVec, a.localIndex % 2 === 0 ? 0.55 : -0.55).normalize();
+        }
+        const clampedDot = THREE.MathUtils.clamp(a.heading.dot(desired), -1, 1);
+        const angle = Math.acos(clampedDot);
         const maxTurn = a.maxTurnRate * (a.fleeTimer > 0 ? 1.45 : 1.0) * dt;
         if (angle > 0.001) {
           const t = Math.min(1, maxTurn / angle);
@@ -596,16 +626,32 @@ export function createFishSchool(scene, waveSim, floorDecor, floatingObjects, in
         }
       }
 
-      // Apply velocity + decaying slosh/shake water current
+      // Move strictly forward along snout (+X) heading
       a.pos.addScaledVector(a.heading, a.speed * dt);
-      a.pos.x += currentSurgeX * 0.55 * dt;
 
-      // Hard clamp strictly inside water tank & outside object cores
-      const hardTop = waveSim.getHeightAt(a.pos.x, a.pos.z) - 0.22;
-      const hardBottom = floorDecor.getWorldSandY(a.pos.x, a.pos.z) + 0.30;
-      a.pos.x = THREE.MathUtils.clamp(a.pos.x, minX, maxX);
-      a.pos.y = THREE.MathUtils.clamp(a.pos.y, hardBottom, Math.max(hardTop, hardBottom + 0.25));
-      a.pos.z = THREE.MathUtils.clamp(a.pos.z, minZ, maxZ);
+      // Softly glide along boundaries (slide tangent, never snap 180° opposite frame displacement)
+      const hardTop = waveSim.getHeightAt(a.pos.x, a.pos.z) - 0.24;
+      const hardBottom = floorDecor.getWorldSandY(a.pos.x, a.pos.z) + 0.32;
+      const topLimit = Math.max(hardTop, hardBottom + 0.25);
+      const axisBounds = [
+        ['x', minX, maxX],
+        ['y', hardBottom, topLimit],
+        ['z', minZ, maxZ],
+      ];
+      for (let b = 0; b < axisBounds.length; b++) {
+        const [axis, lo, hi] = axisBounds[b];
+        if (a.pos[axis] < lo) {
+          a.pos[axis] = lo;
+          if (a.heading[axis] < 0) a.heading[axis] = 0;
+          if (a.heading.lengthSq() > 1e-4) a.heading.normalize();
+          else a.heading.set(1, 0, 0);
+        } else if (a.pos[axis] > hi) {
+          a.pos[axis] = hi;
+          if (a.heading[axis] > 0) a.heading[axis] = 0;
+          if (a.heading.lengthSq() > 1e-4) a.heading.normalize();
+          else a.heading.set(-1, 0, 0);
+        }
+      }
 
       for (let k = 0; k < obstacleMeta.length; k++) {
         const obs = obstacleMeta[k];
@@ -619,34 +665,48 @@ export function createFishSchool(scene, waveSim, floorDecor, floatingObjects, in
           a.pos.x = op.x + dx * sc * obs.rx;
           a.pos.y = op.y + dy * sc * obs.ry;
           a.pos.z = op.z + dz * sc * obs.rz;
+          diff.set(dx / obs.rx, dy / obs.ry, dz / obs.rz).normalize();
+          const hDot = a.heading.dot(diff);
+          if (hDot < 0) {
+            a.heading.addScaledVector(diff, -hDot);
+            if (a.heading.lengthSq() > 1e-4) a.heading.normalize();
+          }
         }
       }
 
-      // 8. Orientation with roll banking into turns + pitch along climb/dive
+      // Keep swimming pitch naturally horizontal (max ~31 deg climb/dive) to avoid gimbal belly-flips
+      if (Math.abs(a.heading.y) > 0.52) {
+        a.heading.y = Math.sign(a.heading.y) * 0.52;
+        const xzLen = Math.hypot(a.heading.x, a.heading.z);
+        if (xzLen > 1e-4) {
+          const xzScale = Math.sqrt(1 - 0.52 * 0.52) / xzLen;
+          a.heading.x *= xzScale;
+          a.heading.z *= xzScale;
+        } else {
+          a.heading.set(Math.sqrt(1 - 0.52 * 0.52), a.heading.y, 0);
+        }
+      }
+
+      // 8. Right-handed orientation (det = +1) with roll banking into turns
       const yaw = Math.atan2(a.heading.z, a.heading.x);
       let dYaw = yaw - a.prevYaw;
       if (dYaw > Math.PI) dYaw -= Math.PI * 2;
       if (dYaw < -Math.PI) dYaw += Math.PI * 2;
       a.prevYaw = yaw;
-      const targetRoll = THREE.MathUtils.clamp((-dYaw / Math.max(dt, 0.008)) * 0.14, -0.48, 0.48);
+      const targetRoll = THREE.MathUtils.clamp((dYaw / Math.max(dt, 0.008)) * 0.12, -0.38, 0.38);
       a.roll += (targetRoll - a.roll) * Math.min(1, dt * 6.0);
 
-      rightVec.crossVectors(upWorld, a.heading);
-      if (rightVec.lengthSq() < 1e-4) rightVec.set(0, 0, 1);
-      rightVec.normalize();
-      orthoUp.crossVectors(a.heading, rightVec).normalize();
-      lookMat.makeBasis(a.heading, orthoUp, rightVec);
-      qTarget.setFromRotationMatrix(lookMat);
-      rollQuat.setFromAxisAngle(a.heading, a.roll);
-      qTarget.premultiply(rollQuat);
-      a.currQuat.copy(qTarget);
+      setFishQuaternion(a.heading, a.roll, a.currQuat);
 
-      // Update tail frequency/amplitude proportionally to speed (still wiggles gently at idle)
+      // Accumulate smooth phase so speed bursts never glitch or reverse tail wave
+      a.swimPhase = (a.swimPhase + dt * (5.0 + a.speed * 4.4)) % (Math.PI * 200);
+      spAttr.aPhase[a.localIndex] = a.swimPhase;
       spAttr.aFreq[a.localIndex] = 4.5 + a.speed * 4.2;
       spAttr.aAmp[a.localIndex] = 0.025 + Math.min(a.speed * 0.022, 0.055);
     }
 
     for (const sp of speciesSpecs) {
+      sp.geo.attributes.aSwimPhase.needsUpdate = true;
       sp.geo.attributes.aSwimFreq.needsUpdate = true;
       sp.geo.attributes.aSwimAmp.needsUpdate = true;
     }
